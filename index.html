@@ -1365,7 +1365,7 @@ function doPost(e) {
         const q = (queryStr || '').trim().toLowerCase();
         if (!q && activeDropdown !== dropdownKey) return '';
         if (state.siteDirectory.length === 0) {
-          return `<div class="typeahead-menu" role="listbox"><div class="typeahead-item" style="color:#fcd34d; cursor:default;">0 sites loaded from Google Sheet — redeploy Apps Script Web App (see Setup) and click "Sync SOPs".</div></div>`;
+          return `<div class="typeahead-menu" role="listbox"><div class="typeahead-item" style="color:#fcd34d; cursor:default; white-space:normal;">0 sites returned by /exec webhook (status: ${esc(syncStatus)}). Redeploy Apps Script Web App as a New Version (Access: Anyone) so doGet returns siteDirectory, then click Sync SOPs.</div></div>`;
         }
         const matches = state.siteDirectory.filter(d =>
           !q ||
@@ -1392,7 +1392,7 @@ function doPost(e) {
         const q = (state.rosterQuery || '').trim().toLowerCase();
         if (!q && activeDropdown !== 'rdo') return '';
         if (state.roster.length === 0) {
-          return `<div class="typeahead-menu" role="listbox"><div class="typeahead-item" style="color:#fcd34d; cursor:default;">0 RDOs loaded from Google Sheet — redeploy Apps Script Web App (see Setup) and click "Sync SOPs".</div></div>`;
+          return `<div class="typeahead-menu" role="listbox"><div class="typeahead-item" style="color:#fcd34d; cursor:default; white-space:normal;">0 RDOs returned by /exec webhook (status: ${esc(syncStatus)}). Redeploy Apps Script Web App as a New Version (Access: Anyone) so doGet returns ROSTER rows, then click Sync SOPs.</div></div>`;
         }
         const selectedSite = state.sites.find(s => s.id === selectedSiteId) || null;
         const assigned = (selectedSite && state.rundown.siteTeams && state.rundown.siteTeams[selectedSite.id]) || [];
