@@ -919,6 +919,7 @@
   var sops = [];
   var priorities = [];
   var reminders = [];
+  var roster = [];
 
   if (sheet) {
     var rows = sheet.getDataRange().getValues();
@@ -941,6 +942,8 @@
         priorities.push({ id: id, text: titleOrText });
       } else if (type === 'reminder') {
         reminders.push({ id: id, text: titleOrText });
+      } else if (type === 'rdo' || type === 'worker' || type === 'roster') {
+        roster.push({ id: id, name: titleOrText, category: category });
       }
     }
   }
@@ -985,6 +988,7 @@
     sops: sops,
     priorities: priorities,
     reminders: reminders,
+    roster: roster,
     siteDirectory: siteDirectory,
     quickLookup: quickLookup,
     updatedAt: new Date().toISOString()
@@ -1085,274 +1089,20 @@ function doPost(e) {
             shiftLabel: 'Overnight Shift',
             dayDate: `${dayName} | ${shortDate}`,
             botFocus: 'Prioritize standard production collection tasks.',
-            priorities: ['priority-task-alpha', 'priority-task-beta'],
-            activePriorities: ['priority-task-alpha', 'priority-task-beta'],
+            priorities: [],
+            activePriorities: [],
+            priorityQuery: '',
             siteTeams: {},
             includeWifiInSlack: false,
-            reminders: [
-              { id: 'rem-1', active: true, isSynced: false, text: 'Verify all devices are charged and updated before starting.' },
-              { id: 'rem-2', active: true, isSynced: false, text: 'Place previously used storage media in the USED bin before shift.' },
-              { id: 'rem-3', active: true, isSynced: false, text: 'Report any hardware, network, or site issues promptly.' }
-            ]
+            reminders: []
           },
-          roster: [
-            'Jazlyn Roehl',
-            'Jordan Suarez',
-            'Jacarri Marshall',
-            'Matthew Larrea',
-            'Guy Erran',
-            'Cindy Kennedy',
-            'Trey Davis',
-            'Zachary Vann',
-            'Ebiye Porbeni',
-            'Miguel Villa',
-            'Julio Martinez',
-            'Tafari Harris',
-            'Kenan Brooks',
-            'Angel Kyle Calacar',
-            'Josue Avila',
-            'Mikal Greenfield',
-            'Jacob Zamba',
-            'Mitchell Gant',
-            'Natalie Rodriguez',
-            'Derrick Sandstrom',
-            'Talon Roberts',
-            'Robert Rivera',
-            'Evyn Lafountaine',
-            'Brandon Martinez',
-            'April Williamson',
-            'Ryan Roach-Leyva',
-            'Adrian Braileanu',
-            'Zac Watson',
-            'Anthony Hurtado',
-            'Kade Carreon Velazquez',
-            'Branden Howard',
-            'Ophiel Ukatz',
-            'Jinx Torres',
-            'Ryan Lui',
-            'Kaidan Frenzel',
-            'Alex Ho',
-            'Karl Godfrey'
-          ],
+          roster: [],
           rosterQuery: '',
-          siteDirectory: [
-            {
-                        "address": "1640 East Solano Drive",
-                        "description": "Uptown Phoenix Oasis | Pool \u2022 Fire Pit \u2022 BBQ",
-                        "city": "Phoenix",
-                        "status": "ACTIVE",
-                        "siteType": "A",
-                        "wifi": "Verizon_3NWT6H / water-ding7-fen",
-                        "doorCode": "112512",
-                        "router": "Router 03"
-            },
-            {
-                        "address": "1627 E Rancho Dr",
-                        "description": "Eclectic 5BR Uptown Retreat \ud83c\udf35 Pool \u2b50 Giant Chess \u2b50 Office \u2b50 BBQ \u2b50 Fire Pit \u2b50",
-                        "city": "Phoenix",
-                        "status": "ACTIVE",
-                        "siteType": "A",
-                        "wifi": "UptownRancho / UptownRancho8888",
-                        "doorCode": "2159",
-                        "router": "Router 16"
-            },
-            {
-                        "address": "1034 East Mariposa Street",
-                        "description": "Modern Central PHX Home / 4 Bed 2 Bath / Sleeps 10",
-                        "city": "Phoenix",
-                        "status": "ACTIVE",
-                        "siteType": "B",
-                        "wifi": "TMOBILE-BCBC / 8t5nxh6cv34",
-                        "doorCode": "2159",
-                        "router": "Router 02"
-            },
-            {
-                        "address": "5715 N 13th Pl",
-                        "description": "Lux Boho | Renovated | Family Friendly Home near Biltmore",
-                        "city": "Phoenix",
-                        "status": "ACTIVE",
-                        "siteType": "B",
-                        "wifi": "The Palms / Happyhour!",
-                        "doorCode": "6872",
-                        "router": ""
-            },
-            {
-                        "address": "2544 E Meadowbrook Ave",
-                        "description": "Sunset Hideaway: Your Luxury Dream Summer Retreat",
-                        "city": "Phoenix",
-                        "status": "ACTIVE",
-                        "siteType": "E",
-                        "wifi": "Sunset Hideaway / EnjoyYourStay2023!",
-                        "doorCode": "032159",
-                        "router": ""
-            },
-            {
-                        "address": "3118 East Minnezona Avenue",
-                        "description": "Camelback Corridor, 5 min from Airport, Pool & Sun",
-                        "city": "Phoenix",
-                        "status": "ACTIVE",
-                        "siteType": "E",
-                        "wifi": "t-mobile - a500 / b2ab926ad7",
-                        "doorCode": "2159",
-                        "router": ""
-            },
-            {
-                        "address": "3907 E Monterosa St",
-                        "description": "Monterosa Green - BEST WALKABLE LOCATION in Charming Arcadia Lite w/ SPA!",
-                        "city": "Phoenix",
-                        "status": "ACTIVE",
-                        "siteType": "E",
-                        "wifi": "Guestbook / Guestbook",
-                        "doorCode": "2159",
-                        "router": ""
-            },
-            {
-                        "address": "3818 North 35th Place",
-                        "description": "Prime Arcadia House with Pool and close to Restaurants + Shopping",
-                        "city": "Phoenix",
-                        "status": "ACTIVE",
-                        "siteType": "E",
-                        "wifi": "Setup-14C2 / cattle3239entry",
-                        "doorCode": "383585",
-                        "router": ""
-            },
-            {
-                        "address": "1522 W Myrtle Ave",
-                        "description": "Temp Hub",
-                        "city": "Phoenix",
-                        "status": "ACTIVE",
-                        "siteType": "HUB",
-                        "wifi": "",
-                        "doorCode": "0331 (Lock Box)",
-                        "router": "Removed"
-            },
-            {
-                        "address": "3430 North 36th Street",
-                        "description": "Stylish Home w/Casita, Grill, Mins to Airport",
-                        "city": "Phoenix",
-                        "status": "UPCOMING",
-                        "siteType": "C",
-                        "wifi": "",
-                        "doorCode": "",
-                        "router": ""
-            },
-            {
-                        "address": "3410 North 36th Street",
-                        "description": "Gated Oasis, Office, Firepit, BBQ, near Sky Harbor",
-                        "city": "Phoenix",
-                        "status": "UPCOMING",
-                        "siteType": "C",
-                        "wifi": "",
-                        "doorCode": "",
-                        "router": ""
-            },
-            {
-                        "address": "4301 E Campbell Ave",
-                        "description": "Palmera | Pool, Hot Tub, Cabana, Outdoor Kitchen, Fire Pit | Near Old Town Scottsdale",
-                        "city": "Phoenix",
-                        "status": "UPCOMING",
-                        "siteType": "D",
-                        "wifi": "",
-                        "doorCode": "",
-                        "router": ""
-            },
-            {
-                        "address": "4201 East Cheery Lynn Road",
-                        "description": "The Grove | Pool, Cabana, Outdoor Kitchen, Sleeps 20 | Arcadia, Near Old Town",
-                        "city": "Phoenix",
-                        "status": "UPCOMING",
-                        "siteType": "D",
-                        "wifi": "",
-                        "doorCode": "",
-                        "router": ""
-            },
-            {
-                        "address": "1852 N Grand",
-                        "description": "Instawork",
-                        "city": "Mesa",
-                        "status": "UPCOMING",
-                        "siteType": "R",
-                        "wifi": "",
-                        "doorCode": "",
-                        "router": ""
-            },
-            {
-                        "address": "4122 W Irwin Ave",
-                        "description": "Instawork",
-                        "city": "Phoenix",
-                        "status": "UPCOMING",
-                        "siteType": "R",
-                        "wifi": "",
-                        "doorCode": "",
-                        "router": ""
-            },
-            {
-                        "address": "620 E Auburn Dr",
-                        "description": "Instawork",
-                        "city": "Tempe",
-                        "status": "UPCOMING",
-                        "siteType": "R",
-                        "wifi": "",
-                        "doorCode": "",
-                        "router": ""
-            },
-            {
-                        "address": "913 N Salida Del Sol",
-                        "description": "Instawork",
-                        "city": "Chandler",
-                        "status": "UPCOMING",
-                        "siteType": "R",
-                        "wifi": "",
-                        "doorCode": "",
-                        "router": ""
-            },
-            {
-                        "address": "3833 W Osborn Rd",
-                        "description": "Instawork",
-                        "city": "Phoenix",
-                        "status": "UPCOMING",
-                        "siteType": "R",
-                        "wifi": "",
-                        "doorCode": "",
-                        "router": ""
-            },
-            {
-                        "address": "7017 S 7th Ln",
-                        "description": "Instawork",
-                        "city": "Phoenix",
-                        "status": "UPCOMING",
-                        "siteType": "R",
-                        "wifi": "",
-                        "doorCode": "",
-                        "router": ""
-            }
-],
+          siteDirectory: [],
           siteQuery: '',
           quickLookup: [],
           sites: [],
-          checklistItems: [
-            {
-              id: 'sop-demo-1',
-              title: '1. Beginning-of-Shift Setup',
-              category: 'Shift Start',
-              walkthrough: '1. Confirm active sites and team roster assignments.\n2. Clear previous shift assignments and assign tonight\'s priority tasks.\n3. Share site Wi-Fi and access details if starting at a new location.',
-              isSynced: false
-            },
-            {
-              id: 'sop-demo-2',
-              title: '2. Equipment & Device Verification',
-              category: 'Inventory',
-              walkthrough: '1. Verify all active headsets, sensors, and receivers are accounted for.\n2. Confirm operating mode and expected location match tonight\'s site.\n3. Flag any damaged or ticketed units for repair.',
-              isSynced: false
-            },
-            {
-              id: 'sop-demo-3',
-              title: '3. Network & Connectivity Check',
-              category: 'Networking',
-              walkthrough: '1. Verify host Wi-Fi or local router has active outside internet.\n2. Check cabling and router spacing if signal strength is weak.\n3. Confirm offline fallback procedure if host internet is unavailable.',
-              isSynced: false
-            }
-          ],
+          checklistItems: [],
           checklistStatus: {},
           checklistNotes: '',
           passdown: {
@@ -1406,8 +1156,11 @@ function doPost(e) {
             coordinatorEmail: typeof raw.coordinatorEmail === 'string' ? raw.coordinatorEmail : '',
             rundown: (() => {
               const merged = Object.assign({}, def.rundown, raw.rundown || {});
-              merged.priorities = normalizeTextList(merged.priorities);
-              merged.activePriorities = normalizeTextList(merged.activePriorities);
+              const dummySet = new Set(['priority-task-alpha', 'priority-task-beta']);
+              const savedPrios = normalizeTextList(merged.priorities).filter(p => !dummySet.has(p));
+              merged.priorities = Array.from(new Set([...def.rundown.priorities, ...savedPrios]));
+              merged.activePriorities = normalizeTextList(merged.activePriorities).filter(p => !dummySet.has(p));
+              merged.priorityQuery = typeof merged.priorityQuery === 'string' ? merged.priorityQuery : '';
               if (!Array.isArray(merged.reminders)) merged.reminders = def.rundown.reminders;
               else {
                 merged.reminders = merged.reminders.map((rem, idx) => {
@@ -1430,7 +1183,10 @@ function doPost(e) {
               return merged;
             })(),
             roster: (() => {
-              const rawList = Array.isArray(raw.roster) ? raw.roster.map(v => extractTextValue(v)).filter(Boolean) : [];
+              const blocked = new Set(['johndoe', 'ghgf']);
+              const rawList = Array.isArray(raw.roster)
+                ? raw.roster.map(v => extractTextValue(v).replace(/^@+/, '').trim()).filter(n => n && !blocked.has(n.toLowerCase()))
+                : [];
               const merged = rawList.length > 0 ? Array.from(new Set([...rawList, ...def.roster])) : def.roster.slice();
               return merged;
             })(),
@@ -1714,7 +1470,7 @@ function doPost(e) {
           const data = await resp.json();
           if (!data || data.status !== 'ok') throw new Error('Invalid response');
 
-          if (Array.isArray(data.sops) && data.sops.length > 0) {
+          if (Array.isArray(data.sops)) {
             state.checklistItems = data.sops.map((s, i) => ({
               id: String(s.id || 'synced-sop-' + i),
               title: String(s.title || 'Untitled SOP'),
@@ -1724,22 +1480,16 @@ function doPost(e) {
             }));
           }
 
-          if (Array.isArray(data.priorities) && data.priorities.length > 0) {
+          if (Array.isArray(data.priorities)) {
             const syncedTexts = normalizeTextList(data.priorities);
-            const custom = state.rundown.priorities.filter(
-              p => p !== 'priority-task-alpha' && p !== 'priority-task-beta' && !syncedTexts.includes(p)
-            );
-            state.rundown.priorities = [...syncedTexts, ...custom];
-            const activeSet = new Set(state.rundown.activePriorities.filter(p => state.rundown.priorities.includes(p)));
-            syncedTexts.forEach(t => activeSet.add(t));
-            state.rundown.activePriorities = Array.from(activeSet);
+            state.rundown.priorities = Array.from(new Set(syncedTexts));
+            state.rundown.activePriorities = state.rundown.activePriorities.filter(p => state.rundown.priorities.includes(p));
           }
 
-          if (Array.isArray(data.reminders) && data.reminders.length > 0) {
+          if (Array.isArray(data.reminders)) {
             const prevActive = {};
             state.rundown.reminders.forEach(r => { prevActive[r.id] = r.active; });
-            const customRems = state.rundown.reminders.filter(r => !r.isSynced && !String(r.id).startsWith('rem-'));
-            const syncedRems = data.reminders.map((r, i) => {
+            state.rundown.reminders = data.reminders.map((r, i) => {
               const id = extractTextValue(r && r.id) || ('synced-rem-' + i);
               const textVal = extractTextValue(r);
               return {
@@ -1749,15 +1499,13 @@ function doPost(e) {
                 text: textVal
               };
             }).filter(r => r.text);
-            state.rundown.reminders = [...syncedRems, ...customRems];
           }
 
           const rawDir = Array.isArray(data.siteDirectory)
             ? data.siteDirectory
             : (Array.isArray(data.sites) ? data.sites : []);
-          if (rawDir.length > 0) {
+          if (Array.isArray(rawDir)) {
             const byAddr = {};
-            state.siteDirectory.forEach(item => { byAddr[item.address.toLowerCase()] = item; });
             rawDir.forEach(item => {
               const addr = extractTextValue(item && (item.address || item.location));
               if (!addr) return;
@@ -1778,16 +1526,19 @@ function doPost(e) {
             state.siteDirectory = Object.values(byAddr);
           }
 
-          if (Array.isArray(data.quickLookup) && data.quickLookup.length > 0) {
+          if (Array.isArray(data.quickLookup)) {
             state.quickLookup = data.quickLookup;
           }
 
           const rawWorkers = Array.isArray(data.roster)
             ? data.roster
             : (Array.isArray(data.workers) ? data.workers : (Array.isArray(data.overnightRoster) ? data.overnightRoster : []));
-          if (rawWorkers.length > 0) {
-            const syncedNames = normalizeTextList(rawWorkers).map(n => n.replace(/^@+/, '').trim()).filter(Boolean);
-            state.roster = Array.from(new Set([...syncedNames, ...state.roster]));
+          if (Array.isArray(rawWorkers)) {
+            const blocked = new Set(['johndoe', 'ghgf']);
+            const syncedNames = normalizeTextList(rawWorkers)
+              .map(n => n.replace(/^@+/, '').trim())
+              .filter(n => n && !blocked.has(n.toLowerCase()));
+            state.roster = Array.from(new Set(syncedNames));
           }
 
           state.syncMeta = {
@@ -2064,9 +1815,34 @@ function doPost(e) {
           <section class="card">
             <div class="card-header">
               <div>
-                <div class="card-title">Reusable Priority Library</div>
-                <div class="card-subtitle">Tap to toggle active priorities for tonight's shift.</div>
+                <div class="card-title">Reusable Priority Library (${r.activePriorities.length} Active / ${r.priorities.length} Jobs)</div>
+                <div class="card-subtitle">Type a job name to search &amp; auto-populate, or tap any job chip below to toggle it for tonight's shift.</div>
               </div>
+            </div>
+            <div class="input-row">
+              <div class="typeahead-wrap">
+                <input id="new-priority-input" type="text" class="input input-mono" autocomplete="off" data-input="priority-query" data-enter="add-priority" value="${esc(r.priorityQuery || '')}" placeholder="Type job type (e.g. dishwasher, mapping, toys) or add new..." />
+                ${(() => {
+                  const q = (r.priorityQuery || '').trim().toLowerCase();
+                  if (!q) return '';
+                  const matches = r.priorities.filter(p => p.toLowerCase().includes(q));
+                  if (!matches.length) return '';
+                  return `
+                    <div class="typeahead-menu" role="listbox">
+                      ${matches.map(p => {
+                        const isActive = r.activePriorities.includes(p);
+                        return `
+                          <button type="button" class="typeahead-item" data-action="pick-priority-dropdown" data-priority="${esc(p)}">
+                            <span style="font-family:var(--font-mono); font-size:12px;">${esc(p)}</span>
+                            <span class="pill-badge ${isActive ? 'ok' : 'sky'}">${isActive ? 'Active' : 'Select'}</span>
+                          </button>
+                        `;
+                      }).join('')}
+                    </div>
+                  `;
+                })()}
+              </div>
+              <button type="button" class="btn btn-primary" data-action="add-priority">+ Add</button>
             </div>
             <div class="chip-wrap">
               ${r.priorities.map((p, idx) => {
@@ -2080,10 +1856,6 @@ function doPost(e) {
                   </div>
                 `;
               }).join('')}
-            </div>
-            <div class="input-row">
-              <input id="new-priority-input" type="text" class="input input-mono" data-enter="add-priority" placeholder="Add priority tag (e.g. task-name)..." />
-              <button type="button" class="btn btn-primary" data-action="add-priority">+ Add</button>
             </div>
           </section>
 
@@ -2720,13 +2492,26 @@ function doPost(e) {
               break;
             }
 
-            case 'add-priority': {
-              const inp = document.getElementById('new-priority-input');
-              if (!inp) return;
-              const val = inp.value.trim();
+            case 'pick-priority-dropdown': {
+              const val = String(btn.dataset.priority || '').trim();
               if (!val) return;
               if (!state.rundown.priorities.includes(val)) state.rundown.priorities.push(val);
               if (!state.rundown.activePriorities.includes(val)) state.rundown.activePriorities.push(val);
+              state.rundown.priorityQuery = '';
+              saveState();
+              render();
+              showToast(`Selected "${val}"`);
+              break;
+            }
+
+            case 'add-priority': {
+              const inp = document.getElementById('new-priority-input');
+              const rawVal = inp ? inp.value : state.rundown.priorityQuery;
+              const val = String(rawVal || '').trim();
+              if (!val) return;
+              if (!state.rundown.priorities.includes(val)) state.rundown.priorities.push(val);
+              if (!state.rundown.activePriorities.includes(val)) state.rundown.activePriorities.push(val);
+              state.rundown.priorityQuery = '';
               saveState();
               render();
               const nextInp = document.getElementById('new-priority-input');
@@ -2895,7 +2680,19 @@ function doPost(e) {
           const type = el.dataset.input;
           if (!type) return;
 
-          if (type === 'site-query') {
+          if (type === 'priority-query') {
+            state.rundown.priorityQuery = el.value;
+            saveState();
+            render();
+            const nextInp = document.getElementById('new-priority-input');
+            if (nextInp) {
+              nextInp.focus();
+              try {
+                const len = nextInp.value.length;
+                nextInp.setSelectionRange(len, len);
+              } catch (err) {}
+            }
+          } else if (type === 'site-query') {
             state.siteQuery = el.value;
             saveState();
             render();
