@@ -65,6 +65,9 @@
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
       font-size: 15px;
       line-height: 1.5;
+    }
+
+    html {
       overflow-x: hidden;
     }
 
@@ -564,7 +567,7 @@
       border-radius: var(--radius-md);
       color: var(--text-primary);
       font-family: inherit;
-      font-size: 15px;
+      font-size: 16px;
       padding: 11px 13px;
       outline: none;
       transition: border-color 0.15s ease;
@@ -1287,6 +1290,7 @@ function doPost(e) {
     };
 
     let checklistState = {}; // { [sopId]: 'done' | 'na' }
+    const expandedSops = new Set();
     let passdownState = {
       shiftDate: getDefaultShiftDate(),
       sites: [createEmptySite("Site 1")]
@@ -1349,14 +1353,26 @@ function doPost(e) {
       }, 3000);
     }
 
-    function copyTextToClipboard(text) {
+    async function copyTextToClipboard(text) {
+      if (navigator.clipboard && window.isSecureContext) {
+        try {
+          await navigator.clipboard.writeText(text);
+          return true;
+        } catch (e) {
+          // fall through to legacy copy
+        }
+      }
       const ta = document.createElement("textarea");
       ta.value = text;
+      ta.setAttribute("readonly", "");
       ta.style.position = "fixed";
+      ta.style.top = "0";
+      ta.style.left = "0";
       ta.style.opacity = "0";
+      ta.style.fontSize = "16px";
       document.body.appendChild(ta);
-      ta.focus();
       ta.select();
+      ta.setSelectionRange(0, text.length);
       let ok = false;
       try {
         ok = document.execCommand("copy");
@@ -1551,8 +1567,8 @@ function doPost(e) {
           const naActive = status === "na" ? "active-na" : "";
 
           return `
-            <article class="sop-card ${statusClass}" data-sop-id="${escapeHtml(sop.id)}">
-              <div class="sop-top" role="button" tabindex="0" aria-expanded="false">
+            <article class="sop-card ${statusClass}${expandedSops.has(sop.id) ? " expanded" : ""}" data-sop-id="${escapeHtml(sop.id)}">
+              <div class="sop-top" role="button" tabindex="0" aria-expanded="${expandedSops.has(sop.id)}">
                 <div>
                   <span class="sop-category">${escapeHtml(sop.category || "SOP")}</span>
                   <h3 class="sop-title">${escapeHtml(sop.title)}</h3>
@@ -1572,9 +1588,17 @@ function doPost(e) {
       container.querySelectorAll(".sop-card").forEach((card) => {
         const sopId = card.getAttribute("data-sop-id");
         const top = card.querySelector(".sop-top");
-        top.addEventListener("click", () => {
+        const toggleCard = () => {
           const expanded = card.classList.toggle("expanded");
+          if (expanded) expandedSops.add(sopId); else expandedSops.delete(sopId);
           top.setAttribute("aria-expanded", String(expanded));
+        };
+        top.addEventListener("click", toggleCard);
+        top.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            toggleCard();
+          }
         });
 
         card.querySelectorAll(".btn-status").forEach((btn) => {
@@ -1602,7 +1626,7 @@ function doPost(e) {
       } catch {
         // Keep defaults
       }
-      if (!passdownState.shiftDate) {
+      if (!passdownState.shiftDate || !passdownState.dateManual) {
         passdownState.shiftDate = getDefaultShiftDate();
       }
       document.getElementById("shiftDateInput").value = passdownState.shiftDate;
@@ -1900,7 +1924,10 @@ function doPost(e) {
       // 4. Wire up profile modal
       document.getElementById("profileBar").addEventListener("click", openProfileModal);
       document.getElementById("profileBar").addEventListener("keydown", (e) => {
-        if (e.key === "Enter" || e.key === " ") openProfileModal();
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          openProfileModal();
+        }
       });
       document.getElementById("btnCancelProfile").addEventListener("click", closeProfileModal);
       document.getElementById("btnSaveProfile").addEventListener("click", saveProfile);
@@ -1918,6 +1945,7 @@ function doPost(e) {
 
       document.getElementById("shiftDateInput").addEventListener("input", (e) => {
         passdownState.shiftDate = e.target.value;
+        passdownState.dateManual = true;
         savePassdownState();
       });
 
@@ -1927,9 +1955,9 @@ function doPost(e) {
         renderSites();
       });
 
-      document.getElementById("btnCopySlack").addEventListener("click", () => {
+      document.getElementById("btnCopySlack").addEventListener("click", async () => {
         const text = buildPassdownText();
-        const copied = copyTextToClipboard(text);
+        const copied = await copyTextToClipboard(text);
         showToast(copied ? "Pass-down copied for Slack!" : "Copy failed — select text manually.", copied ? "success" : "error");
       });
 
