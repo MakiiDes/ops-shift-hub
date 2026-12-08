@@ -970,7 +970,7 @@
     }
   }
 
-  var lookupSheet = ss.getSheetByName('Site Quick Lookup');
+  var lookupSheet = ss.getSheetByName('Site Quick Lookup & Log') || ss.getSheetByName('Site Quick Lookup');
   var quickLookup = [];
   if (lookupSheet) {
     var lRows = lookupSheet.getDataRange().getValues();
@@ -1255,6 +1255,8 @@ function doPost(e) {
       let profileOpen = false;
       let profileError = '';
       let expandedWalkthroughs = {};
+      let activeDropdown = null; // 'priority' | 'site' | 'rdo' | 'passdown-site' | null
+      let passdownSiteQuery = '';
       let armedConfirmKey = null;
       let armedTimer = null;
       let toastTimer = null;
@@ -1501,10 +1503,11 @@ function doPost(e) {
             }).filter(r => r.text);
           }
 
+          const hasDirPayload = Array.isArray(data.siteDirectory) || Array.isArray(data.sites);
           const rawDir = Array.isArray(data.siteDirectory)
             ? data.siteDirectory
             : (Array.isArray(data.sites) ? data.sites : []);
-          if (Array.isArray(rawDir)) {
+          if (hasDirPayload) {
             const byAddr = {};
             rawDir.forEach(item => {
               const addr = extractTextValue(item && (item.address || item.location));
@@ -1530,15 +1533,20 @@ function doPost(e) {
             state.quickLookup = data.quickLookup;
           }
 
+          const hasRosterPayload = Array.isArray(data.roster) || Array.isArray(data.workers) || Array.isArray(data.overnightRoster);
           const rawWorkers = Array.isArray(data.roster)
             ? data.roster
             : (Array.isArray(data.workers) ? data.workers : (Array.isArray(data.overnightRoster) ? data.overnightRoster : []));
-          if (Array.isArray(rawWorkers)) {
+          if (hasRosterPayload) {
             const blocked = new Set(['johndoe', 'ghgf']);
             const syncedNames = normalizeTextList(rawWorkers)
               .map(n => n.replace(/^@+/, '').trim())
               .filter(n => n && !blocked.has(n.toLowerCase()));
             state.roster = Array.from(new Set(syncedNames));
+          }
+
+          if (!hasDirPayload || !hasRosterPayload) {
+            showToast('Redeploy Apps Script Web App to enable Site Directory & Roster sync.', 'amber');
           }
 
           state.syncMeta = {
@@ -1821,11 +1829,11 @@ function doPost(e) {
             </div>
             <div class="input-row">
               <div class="typeahead-wrap">
-                <input id="new-priority-input" type="text" class="input input-mono" autocomplete="off" data-input="priority-query" data-enter="add-priority" value="${esc(r.priorityQuery || '')}" placeholder="Type job type (e.g. dishwasher, mapping, toys) or add new..." />
+                <input id="new-priority-input" type="text" class="input input-mono" autocomplete="off" data-focus="priority" data-input="priority-query" data-enter="add-priority" value="${esc(r.priorityQuery || '')}" placeholder="Search or select job priority (${r.priorities.length} loaded from Sheet)..." />
                 ${(() => {
                   const q = (r.priorityQuery || '').trim().toLowerCase();
-                  if (!q) return '';
-                  const matches = r.priorities.filter(p => p.toLowerCase().includes(q));
+                  if (!q && activeDropdown !== 'priority') return '';
+                  const matches = r.priorities.filter(p => !q || p.toLowerCase().includes(q));
                   if (!matches.length) return '';
                   return `
                     <div class="typeahead-menu" role="listbox">
@@ -1869,11 +1877,12 @@ function doPost(e) {
             </div>
             <div class="input-row">
               <div class="typeahead-wrap">
-                <input id="rundown-add-site" type="text" class="input" autocomplete="off" data-input="site-query" data-enter="add-site-rundown" value="${esc(state.siteQuery)}" placeholder="Type address to search Site Directory or add new..." />
+                <input id="rundown-add-site" type="text" class="input" autocomplete="off" data-focus="site" data-input="site-query" data-enter="add-site-rundown" value="${esc(state.siteQuery)}" placeholder="Search or select site from Site Directory (${state.siteDirectory.length} available)..." />
                 ${(() => {
                   const q = (state.siteQuery || '').trim().toLowerCase();
-                  if (!q) return '';
+                  if (!q && activeDropdown !== 'site') return '';
                   const matches = state.siteDirectory.filter(d =>
+                    !q ||
                     d.address.toLowerCase().includes(q) ||
                     (d.description && d.description.toLowerCase().includes(q)) ||
                     (d.city && d.city.toLowerCase().includes(q))
@@ -1956,11 +1965,11 @@ function doPost(e) {
                       `}
                       <div class="input-row">
                         <div class="typeahead-wrap">
-                          <input id="rundown-add-rdo" type="text" class="input" autocomplete="off" data-input="roster-query" data-enter="add-rdo-rundown" value="${esc(state.rosterQuery)}" placeholder="Type worker name to search roster or add new..." />
+                          <input id="rundown-add-rdo" type="text" class="input" autocomplete="off" data-focus="rdo" data-input="roster-query" data-enter="add-rdo-rundown" value="${esc(state.rosterQuery)}" placeholder="Search or select RDO from roster (${state.roster.length} loaded)..." />
                           ${(() => {
                             const q = (state.rosterQuery || '').trim().toLowerCase();
+                            if (!q && activeDropdown !== 'rdo') return '';
                             const matches = state.roster.filter(n => !q || n.toLowerCase().includes(q));
-                            if (!q && matches.length === 0) return '';
                             if (!matches.length) return '';
                             return `
                               <div class="typeahead-menu" role="listbox">
@@ -2111,7 +2120,30 @@ function doPost(e) {
               </div>
             </div>
             <div class="input-row">
-              <input id="passdown-add-site" type="text" class="input" data-enter="add-site-passdown" placeholder="Add site address & press Enter..." />
+              <div class="typeahead-wrap">
+                <input id="passdown-add-site" type="text" class="input" autocomplete="off" data-focus="passdown-site" data-input="passdown-site-query" data-enter="add-site-passdown" value="${esc(passdownSiteQuery)}" placeholder="Search or select site from Site Directory (${state.siteDirectory.length} available)..." />
+                ${(() => {
+                  const q = (passdownSiteQuery || '').trim().toLowerCase();
+                  if (!q && activeDropdown !== 'passdown-site') return '';
+                  const matches = state.siteDirectory.filter(d =>
+                    !q ||
+                    d.address.toLowerCase().includes(q) ||
+                    (d.description && d.description.toLowerCase().includes(q)) ||
+                    (d.city && d.city.toLowerCase().includes(q))
+                  );
+                  if (!matches.length) return '';
+                  return `
+                    <div class="typeahead-menu" role="listbox">
+                      ${matches.map(d => `
+                        <button type="button" class="typeahead-item" data-action="pick-site-dropdown" data-address="${esc(d.address)}">
+                          <span><strong>${esc(d.address)}</strong>${d.city ? ` <span style="color:var(--text-muted); font-size:11px;">(${esc(d.city)})</span>` : ''}</span>
+                          <span class="pill-badge ${String(d.status).toUpperCase() === 'ACTIVE' ? 'ok' : 'sky'}">${esc(d.status || d.siteType || 'Select')}</span>
+                        </button>
+                      `).join('')}
+                    </div>
+                  `;
+                })()}
+              </div>
               <button type="button" class="btn btn-primary" data-action="add-site-passdown">+ Add Site</button>
             </div>
 
@@ -2388,6 +2420,29 @@ function doPost(e) {
         const root = document.getElementById('app');
         if (!root) return;
 
+        root.addEventListener('focusin', (e) => {
+          const focusTarget = e.target.dataset && e.target.dataset.focus;
+          if (focusTarget && activeDropdown !== focusTarget) {
+            activeDropdown = focusTarget;
+            render();
+            const el = document.getElementById(e.target.id);
+            if (el) {
+              el.focus();
+              try {
+                const len = el.value.length;
+                el.setSelectionRange(len, len);
+              } catch (err) {}
+            }
+          }
+        });
+
+        document.addEventListener('click', (e) => {
+          if (activeDropdown && !e.target.closest('.typeahead-wrap')) {
+            activeDropdown = null;
+            render();
+          }
+        });
+
         root.addEventListener('click', (e) => {
           const btn = e.target.closest('[data-action]');
           if (!btn) return;
@@ -2436,6 +2491,8 @@ function doPost(e) {
               state.sites.push(site);
               selectedSiteId = site.id;
               state.siteQuery = '';
+              passdownSiteQuery = '';
+              activeDropdown = null;
               saveState();
               render();
               showToast(`Loaded "${site.address}" from Site Directory`);
@@ -2685,6 +2742,18 @@ function doPost(e) {
             saveState();
             render();
             const nextInp = document.getElementById('new-priority-input');
+            if (nextInp) {
+              nextInp.focus();
+              try {
+                const len = nextInp.value.length;
+                nextInp.setSelectionRange(len, len);
+              } catch (err) {}
+            }
+          } else if (type === 'passdown-site-query') {
+            passdownSiteQuery = el.value;
+            activeDropdown = 'passdown-site';
+            render();
+            const nextInp = document.getElementById('passdown-add-site');
             if (nextInp) {
               nextInp.focus();
               try {
