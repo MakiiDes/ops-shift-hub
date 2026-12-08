@@ -913,86 +913,118 @@
       // =======================================================================
       // 2. UNIFIED GOOGLE APPS SCRIPT (doGet + doPost)
       // =======================================================================
-      const GAS_SCRIPT = `function doGet(e) {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var sheet = ss.getSheetByName('SOPs & Protocols');
-  var sops = [];
-  var priorities = [];
-  var reminders = [];
-  var roster = [];
+      const GAS_SCRIPT = `function colIdx(headers, names, fallback) {
+  for (var i = 0; i < headers.length; i++) {
+    var h = String(headers[i] || '').trim().toLowerCase();
+    for (var j = 0; j < names.length; j++) {
+      if (h === names[j]) return i;
+    }
+  }
+  return fallback;
+}
 
-  if (sheet) {
-    var rows = sheet.getDataRange().getValues();
-    // Columns: Type | ID | Title / Text | Category | Walkthrough Steps | Active
-    for (var i = 1; i < rows.length; i++) {
-      var row = rows[i];
-      var type = String(row[0] || '').trim().toLowerCase();
-      var id = String(row[1] || ('row-' + i)).trim();
-      var titleOrText = String(row[2] || '').trim();
-      var category = String(row[3] || '').trim();
-      var steps = String(row[4] || '').trim();
-      var activeVal = String(row[5] === undefined || row[5] === '' ? 'TRUE' : row[5]).trim().toUpperCase();
-      var isActive = activeVal === 'TRUE' || activeVal === 'YES' || activeVal === '1';
+function doGet(e) {
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sheet = ss.getSheetByName('SOPs & Protocols');
+    var sops = [];
+    var priorities = [];
+    var reminders = [];
+    var roster = [];
 
-      if (!isActive || !titleOrText) continue;
+    if (sheet) {
+      var rows = sheet.getDataRange().getValues();
+      for (var i = 1; i < rows.length; i++) {
+        var row = rows[i];
+        if (!row) continue;
+        var type = String(row[0] || '').trim().toLowerCase();
+        var id = String(row[1] || ('row-' + i)).trim();
+        var titleOrText = String(row[2] || '').trim();
+        var category = String(row[3] || '').trim();
+        var steps = String(row[4] || '').trim();
+        var activeVal = String(row[5] === undefined || row[5] === '' ? 'TRUE' : row[5]).trim().toUpperCase();
+        var isActive = activeVal === 'TRUE' || activeVal === 'YES' || activeVal === '1';
 
-      if (type === 'sop') {
-        sops.push({ id: id, title: titleOrText, category: category, steps: steps });
-      } else if (type === 'priority') {
-        priorities.push({ id: id, text: titleOrText });
-      } else if (type === 'reminder') {
-        reminders.push({ id: id, text: titleOrText });
-      } else if (type === 'rdo' || type === 'worker' || type === 'roster') {
-        roster.push({ id: id, name: titleOrText, category: category });
+        if (!isActive || !titleOrText) continue;
+
+        if (type === 'sop') {
+          sops.push({ id: id, title: titleOrText, category: category, steps: steps });
+        } else if (type === 'priority') {
+          priorities.push({ id: id, text: titleOrText });
+        } else if (type === 'reminder') {
+          reminders.push({ id: id, text: titleOrText });
+        } else if (type === 'roster' || type === 'rdo' || type === 'worker') {
+          roster.push({ id: id, name: titleOrText, category: category });
+        }
       }
     }
-  }
 
-  var dirSheet = ss.getSheetByName('Site Directory') || ss.getSheetByName('Sites - PHX');
-  var siteDirectory = [];
-  if (dirSheet) {
-    var dRows = dirSheet.getDataRange().getValues();
-    for (var j = 1; j < dRows.length; j++) {
-      var dRow = dRows[j];
-      var loc = String(dRow[0] || '').trim();
-      if (!loc || loc.toLowerCase() === 'location') continue;
-      siteDirectory.push({
-        address: loc,
-        description: String(dRow[1] || '').trim(),
-        city: String(dRow[2] || '').trim(),
-        status: String(dRow[6] || '').trim(),
-        siteType: String(dRow[5] || '').trim(),
-        doorCode: String(dRow[7] || '').trim(),
-        wifiSsid: String(dRow[8] || '').trim(),
-        wifiPassword: String(dRow[9] || '').trim(),
-        router: String(dRow[10] || '').trim()
-      });
-    }
-  }
+    var dirSheet = ss.getSheetByName('Site Directory') || ss.getSheetByName('Sites - PHX');
+    var siteDirectory = [];
+    if (dirSheet) {
+      var dRows = dirSheet.getDataRange().getValues();
+      if (dRows && dRows.length > 1) {
+        var dHdr = dRows[0] || [];
+        var cLoc = colIdx(dHdr, ['location', 'address', 'site', 'site address'], 0);
+        var cDesc = colIdx(dHdr, ['site description', 'site discription', 'description'], 1);
+        var cCity = colIdx(dHdr, ['city'], 2);
+        var cType = colIdx(dHdr, ['site type', 'type'], 5);
+        var cStatus = colIdx(dHdr, ['status'], 6);
+        var cDoor = colIdx(dHdr, ['door code', 'door passcode', 'passcode'], 7);
+        var cSsid = colIdx(dHdr, ['wi-fi ssid', 'wifi ssid', 'ssid', 'wi-fi', 'wifi'], 8);
+        var cPass = colIdx(dHdr, ['wi-fi password', 'wifi password', 'password'], 9);
+        var cRouter = colIdx(dHdr, ['router'], 10);
 
-  var lookupSheet = ss.getSheetByName('Site Quick Lookup & Log') || ss.getSheetByName('Site Quick Lookup');
-  var quickLookup = [];
-  if (lookupSheet) {
-    var lRows = lookupSheet.getDataRange().getValues();
-    for (var k = 0; k < lRows.length; k++) {
-      var lRow = lRows[k];
-      var nonEmpty = lRow.map(function(v) { return String(v || '').trim(); }).filter(Boolean);
-      if (nonEmpty.length > 0) {
-        quickLookup.push(nonEmpty);
+        for (var j = 1; j < dRows.length; j++) {
+          var dRow = dRows[j];
+          if (!dRow) continue;
+          var loc = String(dRow[cLoc] || '').trim();
+          if (!loc || loc.toLowerCase() === 'location' || loc.toLowerCase() === 'select location') continue;
+          siteDirectory.push({
+            address: loc,
+            description: String(dRow[cDesc] || '').trim(),
+            city: String(dRow[cCity] || '').trim(),
+            siteType: String(dRow[cType] || '').trim(),
+            status: String(dRow[cStatus] || '').trim(),
+            doorCode: String(dRow[cDoor] || '').trim(),
+            wifiSsid: String(dRow[cSsid] || '').trim(),
+            wifiPassword: String(dRow[cPass] || '').trim(),
+            router: String(dRow[cRouter] || '').trim()
+          });
+        }
       }
     }
-  }
 
-  return ContentService.createTextOutput(JSON.stringify({
-    status: 'ok',
-    sops: sops,
-    priorities: priorities,
-    reminders: reminders,
-    roster: roster,
-    siteDirectory: siteDirectory,
-    quickLookup: quickLookup,
-    updatedAt: new Date().toISOString()
-  })).setMimeType(ContentService.MimeType.JSON);
+    var lookupSheet = ss.getSheetByName('Site Quick Lookup & Log') || ss.getSheetByName('Site Quick Lookup');
+    var quickLookup = [];
+    if (lookupSheet) {
+      var lRows = lookupSheet.getDataRange().getValues();
+      for (var k = 0; k < lRows.length; k++) {
+        var lRow = lRows[k];
+        if (!lRow) continue;
+        var nonEmpty = lRow.map(function(v) { return String(v || '').trim(); }).filter(Boolean);
+        if (nonEmpty.length > 0) {
+          quickLookup.push(nonEmpty);
+        }
+      }
+    }
+
+    return ContentService.createTextOutput(JSON.stringify({
+      status: 'ok',
+      sops: sops,
+      priorities: priorities,
+      reminders: reminders,
+      roster: roster,
+      siteDirectory: siteDirectory,
+      quickLookup: quickLookup,
+      updatedAt: new Date().toISOString()
+    })).setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({
+      status: 'error',
+      message: String(err && err.message ? err.message : err)
+    })).setMimeType(ContentService.MimeType.JSON);
+  }
 }
 
 function doPost(e) {
@@ -1502,14 +1534,36 @@ function doPost(e) {
 
       function applyDirectoryToSite(site, address) {
         const cleanAddr = String(address || '').trim();
-        const match = state.siteDirectory.find(d => d.address.toLowerCase() === cleanAddr.toLowerCase());
+        const lowerAddr = cleanAddr.toLowerCase();
+        const match = state.siteDirectory.find(d => String(d.address || '').toLowerCase() === lowerAddr);
         if (match) {
           site.address = match.address;
-          if (match.wifi) site.wifi = match.wifi;
-          if (match.doorCode) site.doorCode = match.doorCode;
-          if (match.router) site.inventory.routerNum = match.router;
+          const combinedWifi = String(match.wifi || '').trim() || [match.wifiSsid, match.wifiPassword].map(v => String(v || '').trim()).filter(Boolean).join(' / ');
+          if (combinedWifi) site.wifi = combinedWifi;
+          if (match.doorCode) site.doorCode = String(match.doorCode).trim();
+          if (match.router) site.inventory.routerNum = String(match.router).trim();
           const noteParts = [match.description, match.status ? `Status: ${match.status}` : ''].filter(Boolean);
           if (noteParts.length && !site.notes) site.notes = noteParts.join(' • ');
+        }
+        if ((!site.wifi || !site.doorCode) && Array.isArray(state.quickLookup)) {
+          for (let i = 0; i < state.quickLookup.length; i++) {
+            const row = state.quickLookup[i];
+            if (!Array.isArray(row)) continue;
+            const joined = row.join(' ').toLowerCase();
+            if (joined.includes(lowerAddr)) {
+              for (let j = 0; j < row.length - 1; j++) {
+                const k = String(row[j] || '').toLowerCase();
+                const v = String(row[j + 1] || '').trim();
+                if (!v) continue;
+                if (!site.doorCode && (k.includes('door') || k.includes('passcode') || k.includes('code'))) {
+                  site.doorCode = v;
+                }
+                if (!site.wifi && (k.includes('wi-fi') || k.includes('wifi') || k.includes('ssid'))) {
+                  site.wifi = v;
+                }
+              }
+            }
+          }
         }
         return site;
       }
@@ -1647,6 +1701,7 @@ function doPost(e) {
           syncStatus = 'live';
           saveState();
           render();
+          refreshDropdownMenus();
           if (isManual) showToast('Live SOPs synced from Google Sheet!');
         } catch (err) {
           syncStatus = state.syncMeta.hasSyncedData ? 'cached' : 'demo';
