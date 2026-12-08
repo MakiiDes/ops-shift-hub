@@ -1,0 +1,2467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Ops Coordinator Shift Hub</title>
+  <style>
+    /* =====================================================================
+       DESIGN TOKENS & RESET (Zero External Dependencies)
+       ===================================================================== */
+    :root {
+      --bg-app: #090d16;
+      --bg-surface: #111827;
+      --bg-surface-2: #1a2335;
+      --bg-input: #0b1120;
+      --border: #253147;
+      --border-strong: #374766;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+
+      --emerald: #10b981;
+      --emerald-bg: rgba(16, 185, 129, 0.14);
+      --emerald-border: rgba(16, 185, 129, 0.45);
+
+      --amber: #f59e0b;
+      --amber-bg: rgba(245, 158, 11, 0.14);
+      --amber-border: rgba(245, 158, 11, 0.45);
+
+      --rose: #f43f5e;
+      --rose-bg: rgba(244, 63, 94, 0.14);
+      --rose-border: rgba(244, 63, 94, 0.45);
+
+      --indigo: #6366f1;
+      --indigo-hover: #4f46e5;
+      --indigo-bg: rgba(99, 102, 241, 0.16);
+      --indigo-border: rgba(99, 102, 241, 0.48);
+
+      --sky: #38bdf8;
+      --sky-bg: rgba(56, 189, 248, 0.14);
+      --sky-border: rgba(56, 189, 248, 0.45);
+
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --radius-pill: 9999px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      background-color: var(--bg-app);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    button, input, textarea, select {
+      font-family: inherit;
+      font-size: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      background: none;
+      touch-action: manipulation;
+    }
+
+    /* =====================================================================
+       LAYOUT SHELL
+       ===================================================================== */
+    .app-shell {
+      max-width: 780px;
+      margin: 0 auto;
+      padding-bottom: 64px;
+    }
+
+    .top-header {
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--indigo), #3b82f6);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 14px;
+      color: #fff;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Sync Status Pill */
+    .sync-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+      font-size: 11px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--bg-surface-2);
+      color: var(--text-muted);
+    }
+
+    .sync-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--text-dim);
+    }
+
+    .sync-pill.live { background: var(--emerald-bg); border-color: var(--emerald-border); color: #6ee7b7; }
+    .sync-pill.live .sync-dot { background: var(--emerald); }
+    .sync-pill.syncing { background: var(--sky-bg); border-color: var(--sky-border); color: #7dd3fc; }
+    .sync-pill.syncing .sync-dot { background: var(--sky); animation: pulse 1s infinite; }
+    .sync-pill.cached { background: var(--amber-bg); border-color: var(--amber-border); color: #fcd34d; }
+    .sync-pill.cached .sync-dot { background: var(--amber); }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
+
+    /* Coordinator Profile Bar */
+    .profile-bar {
+      background: #0d1424;
+      border-bottom: 1px solid var(--border);
+      padding: 8px 16px;
+    }
+
+    .profile-trigger {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 10px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      text-align: left;
+      transition: border-color 0.15s;
+    }
+
+    .profile-trigger:hover {
+      border-color: var(--indigo-border);
+    }
+
+    .profile-trigger.missing {
+      border-color: var(--amber-border);
+      background: var(--amber-bg);
+    }
+
+    .profile-text {
+      font-size: 12px;
+      color: var(--text-main);
+      font-weight: 500;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .profile-text span {
+      color: var(--text-muted);
+      font-weight: 400;
+    }
+
+    .profile-edit-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--sky);
+      flex-shrink: 0;
+    }
+
+    .profile-form {
+      margin-top: 10px;
+      padding: 12px;
+      background: var(--bg-surface);
+      border: 1px solid var(--indigo-border);
+      border-radius: var(--radius-md);
+      display: grid;
+      gap: 10px;
+    }
+
+    .profile-error {
+      font-size: 12px;
+      color: #fda4af;
+      background: var(--rose-bg);
+      border: 1px solid var(--rose-border);
+      padding: 6px 10px;
+      border-radius: var(--radius-sm);
+    }
+
+    /* Sticky 4-Tab Nav */
+    .tab-nav {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(9, 13, 22, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      padding: 6px 8px;
+      gap: 6px;
+    }
+
+    .tab-btn {
+      padding: 9px 4px;
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-align: center;
+      transition: all 0.15s;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .tab-btn:hover {
+      color: var(--text-main);
+      background: var(--bg-surface);
+    }
+
+    .tab-btn.active {
+      background: var(--indigo);
+      color: #fff;
+      box-shadow: 0 2px 8px rgba(99, 102, 241, 0.35);
+    }
+
+    /* Main Content Container */
+    .main-content {
+      padding: 14px 14px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* =====================================================================
+       CARDS, INPUTS & BUTTONS
+       ===================================================================== */
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .card-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .card-subtitle {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .field-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+
+    @media (min-width: 540px) {
+      .field-grid.two-col {
+        grid-template-columns: 1fr 1fr;
+      }
+      .field-grid.three-col {
+        grid-template-columns: 1fr 1fr 1fr;
+      }
+    }
+
+    .inv-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .field-label {
+      display: block;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .input, .textarea {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 9px 11px;
+      font-size: 13px;
+      color: var(--text-main);
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    .input:focus, .textarea:focus {
+      border-color: var(--indigo);
+    }
+
+    .input::placeholder, .textarea::placeholder {
+      color: var(--text-dim);
+    }
+
+    .input-mono {
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+
+    .textarea {
+      resize: vertical;
+      min-height: 70px;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .input-row .input {
+      flex: 1;
+      min-width: 0;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 13px;
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      font-weight: 600;
+      transition: all 0.15s;
+      white-space: nowrap;
+      border: 1px solid transparent;
+    }
+
+    .btn-sm {
+      padding: 6px 10px;
+      font-size: 11px;
+    }
+
+    .btn-lg {
+      padding: 11px 16px;
+      font-size: 13px;
+      border-radius: var(--radius-md);
+    }
+
+    .btn-full {
+      width: 100%;
+    }
+
+    .btn-primary {
+      background: var(--indigo);
+      color: #fff;
+    }
+    .btn-primary:hover { background: var(--indigo-hover); }
+
+    .btn-emerald {
+      background: var(--emerald);
+      color: #052e16;
+      font-weight: 700;
+    }
+    .btn-emerald:hover { filter: brightness(1.08); }
+
+    .btn-secondary {
+      background: var(--bg-surface-2);
+      border-color: var(--border-strong);
+      color: var(--text-main);
+    }
+    .btn-secondary:hover { background: #243047; }
+
+    .btn-danger-ghost {
+      background: var(--rose-bg);
+      border-color: var(--rose-border);
+      color: #fda4af;
+    }
+
+    .btn-danger-solid {
+      background: var(--rose);
+      color: #fff;
+    }
+
+    /* Toggle Chips */
+    .chip-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      font-weight: 500;
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      color: var(--text-muted);
+      transition: all 0.15s;
+    }
+
+    .chip.active-indigo {
+      background: var(--indigo-bg);
+      border-color: var(--indigo-border);
+      color: #c7d2fe;
+    }
+
+    .chip.active-sky {
+      background: var(--sky-bg);
+      border-color: var(--sky-border);
+      color: #bae6fd;
+    }
+
+    .chip-del {
+      font-size: 12px;
+      padding: 0 3px;
+      border-radius: 4px;
+      color: var(--text-dim);
+    }
+    .chip-del:hover { color: #fda4af; }
+    .chip-del.armed {
+      background: var(--rose);
+      color: #fff;
+      padding: 1px 5px;
+      font-size: 10px;
+      font-weight: 700;
+    }
+
+    /* Horizontal Site Switcher */
+    .site-pills-row {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border-strong) transparent;
+    }
+
+    .site-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 12px;
+      border-radius: var(--radius-md);
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: all 0.15s;
+    }
+
+    .site-pill.selected {
+      background: var(--indigo-bg);
+      border-color: var(--indigo);
+      color: #fff;
+    }
+
+    .pill-badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: var(--radius-pill);
+      background: var(--bg-surface-2);
+      color: var(--text-muted);
+    }
+
+    .pill-badge.ok { background: var(--emerald-bg); color: #6ee7b7; }
+    .pill-badge.err { background: var(--rose-bg); color: #fda4af; }
+    .pill-badge.sky { background: var(--sky-bg); color: #7dd3fc; }
+
+    /* Focused Site Editor */
+    .site-editor {
+      background: var(--bg-input);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .empty-state {
+      background: var(--bg-input);
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 20px 14px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .empty-state p {
+      font-size: 12px;
+      color: var(--text-muted);
+      max-width: 360px;
+    }
+
+    /* Toggle Switch Row */
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 10px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+    }
+
+    .toggle-row input[type="checkbox"] {
+      width: 17px;
+      height: 17px;
+      accent-color: var(--emerald);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    /* Checklist SOP Cards */
+    .progress-track {
+      width: 100%;
+      height: 10px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-pill);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--emerald), #34d399);
+      transition: width 0.25s ease;
+    }
+
+    .sop-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: border-color 0.15s;
+    }
+
+    .sop-card.status-done { border-color: var(--emerald-border); }
+    .sop-card.status-na { border-color: var(--amber-border); }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: var(--radius-pill);
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .badge-cat { background: var(--bg-surface-2); color: var(--text-muted); border: 1px solid var(--border); }
+    .badge-sheet { background: var(--emerald-bg); color: #6ee7b7; border: 1px solid var(--emerald-border); }
+    .badge-done { background: var(--emerald-bg); color: #6ee7b7; }
+    .badge-na { background: var(--amber-bg); color: #fcd34d; }
+
+    .sop-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .sop-btn {
+      padding: 11px 10px;
+      border-radius: var(--radius-md);
+      font-size: 13px;
+      font-weight: 700;
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      color: var(--text-muted);
+      transition: all 0.15s;
+    }
+
+    .sop-btn.done-active {
+      background: var(--emerald);
+      border-color: var(--emerald);
+      color: #052e16;
+    }
+
+    .sop-btn.na-active {
+      background: var(--amber);
+      border-color: var(--amber);
+      color: #451a03;
+    }
+
+    .walkthrough-toggle {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-surface-2);
+      border: 1px solid var(--border);
+      color: var(--sky);
+      font-size: 12px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .walkthrough-body {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px;
+      font-size: 12.5px;
+      color: #cbd5e1;
+      white-space: pre-wrap;
+      line-height: 1.55;
+    }
+
+    /* Device Checklist Rows */
+    .device-row {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .device-row.is-issue {
+      border-color: var(--rose-border);
+      background: rgba(244, 63, 94, 0.06);
+    }
+
+    .device-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .device-toggle {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      text-align: left;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      color: var(--text-main);
+    }
+
+    /* Slack Preview Box */
+    .slack-preview {
+      background: #070b14;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: #cbd5e1;
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 260px;
+      overflow-y: auto;
+      line-height: 1.5;
+    }
+
+    /* Code Block & Details */
+    details.accordion {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+    }
+
+    details.accordion summary {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--sky);
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    details.accordion summary::-webkit-details-marker { display: none; }
+
+    .code-box {
+      margin-top: 10px;
+      background: #050810;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: #94a3b8;
+      overflow-x: auto;
+      max-height: 240px;
+      white-space: pre;
+    }
+
+    /* History Cards */
+    .history-card {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .history-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 12px;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(24px);
+      background: var(--bg-surface-2);
+      border: 1px solid var(--emerald-border);
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: var(--radius-pill);
+      font-size: 12px;
+      font-weight: 600;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.55);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.2s ease;
+      z-index: 100;
+      max-width: 90vw;
+      text-align: center;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .toast.amber { border-color: var(--amber-border); color: #fcd34d; }
+    .toast.rose { border-color: var(--rose-border); color: #fda4af; }
+
+    .divider {
+      height: 1px;
+      background: var(--border);
+      margin: 2px 0;
+    }
+  </style>
+</head>
+<body>
+  <div id="app" class="app-shell"></div>
+  <div id="toast" class="toast"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =======================================================================
+      // 1. SAFE STORAGE HELPER (Never throws in sandboxed iframes)
+      // =======================================================================
+      const memoryStore = {};
+      const safeStorage = {
+        getItem(key) {
+          try {
+            return window.localStorage.getItem(key);
+          } catch (e) {
+            return Object.prototype.hasOwnProperty.call(memoryStore, key) ? memoryStore[key] : null;
+          }
+        },
+        setItem(key, value) {
+          try {
+            window.localStorage.setItem(key, value);
+          } catch (e) {
+            memoryStore[key] = String(value);
+          }
+        },
+        removeItem(key) {
+          try {
+            window.localStorage.removeItem(key);
+          } catch (e) {
+            delete memoryStore[key];
+          }
+        }
+      };
+
+      const STORAGE_KEY = 'ops_shift_hub_v3';
+
+      // =======================================================================
+      // 2. UNIFIED GOOGLE APPS SCRIPT (doGet + doPost)
+      // =======================================================================
+      const GAS_SCRIPT = `function doGet(e) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName('SOPs & Protocols');
+  var sops = [];
+  var priorities = [];
+  var reminders = [];
+
+  if (sheet) {
+    var rows = sheet.getDataRange().getValues();
+    // Columns: Type | ID | Title / Text | Category | Walkthrough Steps | Active
+    for (var i = 1; i < rows.length; i++) {
+      var row = rows[i];
+      var type = String(row[0] || '').trim().toLowerCase();
+      var id = String(row[1] || ('row-' + i)).trim();
+      var titleOrText = String(row[2] || '').trim();
+      var category = String(row[3] || '').trim();
+      var steps = String(row[4] || '').trim();
+      var activeVal = String(row[5] === undefined || row[5] === '' ? 'TRUE' : row[5]).trim().toUpperCase();
+      var isActive = activeVal === 'TRUE' || activeVal === 'YES' || activeVal === '1';
+
+      if (!isActive || !titleOrText) continue;
+
+      if (type === 'sop') {
+        sops.push({ id: id, title: titleOrText, category: category, steps: steps });
+      } else if (type === 'priority') {
+        priorities.push({ id: id, text: titleOrText });
+      } else if (type === 'reminder') {
+        reminders.push({ id: id, text: titleOrText });
+      }
+    }
+  }
+
+  return ContentService.createTextOutput(JSON.stringify({
+    status: 'ok',
+    sops: sops,
+    priorities: priorities,
+    reminders: reminders,
+    updatedAt: new Date().toISOString()
+  })).setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName('Shift Logs') || ss.getActiveSheet();
+  var data = JSON.parse(e.postData.contents);
+
+  sheet.appendRow([
+    new Date(),
+    data.coordinatorName || '',
+    data.coordinatorEmail || '',
+    data.shiftDate || '',
+    data.sites || '',
+    data.checklistSummary || '',
+    data.passDown || '',
+    JSON.stringify(data)
+  ]);
+
+  var ownerEmail = Session.getActiveUser().getEmail();
+  var subject = 'Ops Shift Hub: ' + (data.coordinatorName || 'Coordinator') + ' — ' + (data.shiftDate || 'Shift Completed');
+  var body = [
+    'Coordinator: ' + (data.coordinatorName || 'N/A'),
+    'Email: ' + (data.coordinatorEmail || 'N/A'),
+    'Shift Date: ' + (data.shiftDate || 'N/A'),
+    'Sites: ' + (data.sites || 'None'),
+    '',
+    '=== Checklist Summary ===',
+    data.checklistSummary || 'None',
+    '',
+    '=== Pass-Down / Notes ===',
+    data.passDown || 'None'
+  ].join('\\n');
+
+  if (ownerEmail) {
+    MailApp.sendEmail({ to: ownerEmail, subject: subject, body: body });
+  }
+  if (data.coordinatorEmail && data.coordinatorEmail.trim() && data.coordinatorEmail.trim().toLowerCase() !== (ownerEmail || '').toLowerCase()) {
+    MailApp.sendEmail({ to: data.coordinatorEmail.trim(), subject: subject, body: body });
+  }
+
+  return ContentService.createTextOutput(JSON.stringify({ status: 'ok' }))
+    .setMimeType(ContentService.MimeType.JSON);
+}`;
+
+      // =======================================================================
+      // 3. DATE & DEFAULT STATE BUILDERS (Zero Sensitive Company Data)
+      // =======================================================================
+      function getDateParts() {
+        const now = new Date();
+        const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+        const dayName = days[now.getDay()];
+        const m = now.getMonth() + 1;
+        const d = now.getDate();
+        const y = now.getFullYear();
+        return {
+          dayName,
+          shortDate: `${m}/${d}`,
+          fullDate: `${m}/${d}/${y}`
+        };
+      }
+
+      function createSiteObject(address) {
+        return {
+          id: 'site-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          address: String(address || '').trim(),
+          wifi: '',
+          doorCode: '',
+          notes: '',
+          devices: [],
+          inventory: {
+            ssdGlove: '0',
+            ssdBlock: '0',
+            batGlove: '0',
+            batHead: '0',
+            batRyobi: '0',
+            bat1454: '0',
+            ryobiChargers: '0',
+            inverters: '0',
+            yealinkHeadsets: '',
+            wmbStands: '0',
+            phoneMounts: '0',
+            routerNum: ''
+          }
+        };
+      }
+
+      function buildDefaultState() {
+        const { dayName, shortDate, fullDate } = getDateParts();
+        return {
+          activeTab: 'rundown',
+          coordinatorName: '',
+          coordinatorEmail: '',
+          rundown: {
+            shiftLabel: 'Overnight Shift',
+            dayDate: `${dayName} | ${shortDate}`,
+            botFocus: 'Prioritize standard production collection tasks.',
+            priorities: ['priority-task-alpha', 'priority-task-beta'],
+            activePriorities: ['priority-task-alpha', 'priority-task-beta'],
+            siteTeams: {},
+            includeWifiInSlack: false,
+            reminders: [
+              { id: 'rem-1', active: true, isSynced: false, text: 'Verify all devices are charged and updated before starting.' },
+              { id: 'rem-2', active: true, isSynced: false, text: 'Place previously used storage media in the USED bin before shift.' },
+              { id: 'rem-3', active: true, isSynced: false, text: 'Report any hardware, network, or site issues promptly.' }
+            ]
+          },
+          roster: [],
+          sites: [],
+          checklistItems: [
+            {
+              id: 'sop-demo-1',
+              title: '1. Beginning-of-Shift Setup',
+              category: 'Shift Start',
+              walkthrough: '1. Confirm active sites and team roster assignments.\n2. Clear previous shift assignments and assign tonight\'s priority tasks.\n3. Share site Wi-Fi and access details if starting at a new location.',
+              isSynced: false
+            },
+            {
+              id: 'sop-demo-2',
+              title: '2. Equipment & Device Verification',
+              category: 'Inventory',
+              walkthrough: '1. Verify all active headsets, sensors, and receivers are accounted for.\n2. Confirm operating mode and expected location match tonight\'s site.\n3. Flag any damaged or ticketed units for repair.',
+              isSynced: false
+            },
+            {
+              id: 'sop-demo-3',
+              title: '3. Network & Connectivity Check',
+              category: 'Networking',
+              walkthrough: '1. Verify host Wi-Fi or local router has active outside internet.\n2. Check cabling and router spacing if signal strength is weak.\n3. Confirm offline fallback procedure if host internet is unavailable.',
+              isSynced: false
+            }
+          ],
+          checklistStatus: {},
+          checklistNotes: '',
+          passdown: {
+            headerLine: `Overnights → Day ${dayName} ${fullDate}`,
+            mentions: '',
+            cc: ''
+          },
+          history: [],
+          webhookUrl: '',
+          syncMeta: {
+            lastSyncedAt: null,
+            hasSyncedData: false
+          }
+        };
+      }
+
+      function normalizeSite(s, idx) {
+        const base = createSiteObject((s && s.address) || `Site ${idx + 1}`);
+        return {
+          id: (s && s.id) || base.id,
+          address: String((s && s.address) || base.address),
+          wifi: String((s && s.wifi) || ''),
+          doorCode: String((s && s.doorCode) || ''),
+          notes: String((s && s.notes) || ''),
+          devices: Array.isArray(s && s.devices)
+            ? s.devices.map((d, i) => ({
+                id: (d && d.id) || `dev-${i}-${Date.now()}`,
+                name: String((d && d.name) || ''),
+                ok: d && typeof d.ok === 'boolean' ? d.ok : true,
+                note: String((d && d.note) || '')
+              })).filter(d => d.name)
+            : [],
+          inventory: Object.assign({}, base.inventory, (s && s.inventory && typeof s.inventory === 'object') ? s.inventory : {})
+        };
+      }
+
+      function loadState() {
+        const def = buildDefaultState();
+        try {
+          const rawStr = safeStorage.getItem(STORAGE_KEY);
+          if (!rawStr) return def;
+          const raw = JSON.parse(rawStr);
+          if (!raw || typeof raw !== 'object') return def;
+
+          const sites = Array.isArray(raw.sites) ? raw.sites.map(normalizeSite) : def.sites;
+          const validTabs = ['rundown', 'checklist', 'passdown', 'setup'];
+
+          return {
+            activeTab: validTabs.includes(raw.activeTab) ? raw.activeTab : def.activeTab,
+            coordinatorName: typeof raw.coordinatorName === 'string' ? raw.coordinatorName : '',
+            coordinatorEmail: typeof raw.coordinatorEmail === 'string' ? raw.coordinatorEmail : '',
+            rundown: Object.assign({}, def.rundown, raw.rundown || {}),
+            roster: Array.isArray(raw.roster) ? raw.roster.map(String) : def.roster,
+            sites,
+            checklistItems: Array.isArray(raw.checklistItems) && raw.checklistItems.length > 0 ? raw.checklistItems : def.checklistItems,
+            checklistStatus: (raw.checklistStatus && typeof raw.checklistStatus === 'object') ? raw.checklistStatus : {},
+            checklistNotes: typeof raw.checklistNotes === 'string' ? raw.checklistNotes : '',
+            passdown: Object.assign({}, def.passdown, raw.passdown || {}),
+            history: Array.isArray(raw.history) ? raw.history : [],
+            webhookUrl: typeof raw.webhookUrl === 'string' ? raw.webhookUrl : '',
+            syncMeta: Object.assign({}, def.syncMeta, raw.syncMeta || {})
+          };
+        } catch (e) {
+          return def;
+        }
+      }
+
+      function saveState() {
+        try {
+          safeStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {
+          // Safe fallback already handled
+        }
+      }
+
+      // =======================================================================
+      // 4. RUNTIME UI STATE
+      // =======================================================================
+      let state = loadState();
+      let selectedSiteId = state.sites[0] ? state.sites[0].id : null;
+      let profileOpen = false;
+      let profileError = '';
+      let expandedWalkthroughs = {};
+      let armedConfirmKey = null;
+      let armedTimer = null;
+      let toastTimer = null;
+      let syncStatus = state.webhookUrl.trim()
+        ? (state.syncMeta.hasSyncedData ? 'cached' : 'demo')
+        : 'demo';
+
+      function ensureSelectedSite() {
+        if (!state.sites.length) {
+          selectedSiteId = null;
+          return;
+        }
+        if (!state.sites.some(s => s.id === selectedSiteId)) {
+          selectedSiteId = state.sites[0].id;
+        }
+      }
+
+      // =======================================================================
+      // 5. UTILITIES (Escape, Toast, Copy, Two-Tap Confirm)
+      // =======================================================================
+      function esc(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function showToast(msg, variant = '') {
+        const el = document.getElementById('toast');
+        if (!el) return;
+        el.textContent = msg;
+        el.className = 'toast show' + (variant ? ' ' + variant : '');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.classList.remove('show');
+        }, 2600);
+      }
+
+      function copyToClipboard(text, btnEl) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        let ok = false;
+        try {
+          ok = document.execCommand('copy');
+        } catch (e) {
+          ok = false;
+        }
+        document.body.removeChild(ta);
+
+        if (ok) {
+          showToast('Copied to clipboard!');
+          if (btnEl) {
+            const orig = btnEl.textContent;
+            btnEl.textContent = 'Copied!';
+            setTimeout(() => { btnEl.textContent = orig; }, 1600);
+          }
+        } else {
+          showToast('Select text manually to copy.', 'amber');
+        }
+      }
+
+      function handleTwoTap(key, onConfirm) {
+        if (armedConfirmKey === key) {
+          clearTimeout(armedTimer);
+          armedConfirmKey = null;
+          onConfirm();
+        } else {
+          armedConfirmKey = key;
+          clearTimeout(armedTimer);
+          armedTimer = setTimeout(() => {
+            armedConfirmKey = null;
+            render();
+          }, 3500);
+          render();
+        }
+      }
+
+      // =======================================================================
+      // 6. SAMPLE DEMO SITE & SITE MANAGEMENT
+      // =======================================================================
+      function loadSampleDemoSite() {
+        const demo = createSiteObject('100 Sample Test Ave');
+        demo.wifi = 'SampleGuestWiFi / DemoPass123';
+        demo.doorCode = '4829#';
+        demo.notes = 'Sample site loaded for testing — edit or delete anytime.';
+        demo.devices = [
+          { id: 'd1', name: 'unit-head-0101', ok: true, note: '' },
+          { id: 'd2', name: 'unit-head-0102', ok: true, note: '' },
+          { id: 'd3', name: 'block-0201', ok: true, note: '' },
+          { id: 'd4', name: 'receiver-05', ok: false, note: 'Ticketed and sending to shop' }
+        ];
+        demo.inventory = {
+          ssdGlove: '6',
+          ssdBlock: '4',
+          batGlove: '8',
+          batHead: '8',
+          batRyobi: '4',
+          bat1454: '1',
+          ryobiChargers: '1',
+          inverters: '1',
+          yealinkHeadsets: '2x (101, 102)',
+          wmbStands: '2',
+          phoneMounts: '2',
+          routerNum: '12'
+        };
+        state.sites.push(demo);
+        if (state.roster.length === 0) {
+          state.roster.push('Alex Rivera', 'Jordan Lee');
+          state.rundown.siteTeams[demo.id] = ['Alex Rivera', 'Jordan Lee'];
+        }
+        selectedSiteId = demo.id;
+        saveState();
+        render();
+        showToast('Sample Demo Site loaded!');
+      }
+
+      function addSiteFromInput(inputId) {
+        const input = document.getElementById(inputId);
+        if (!input) return;
+        const val = input.value.trim();
+        if (!val) return;
+        const site = createSiteObject(val);
+        state.sites.push(site);
+        selectedSiteId = site.id;
+        saveState();
+        render();
+        const nextInput = document.getElementById(inputId);
+        if (nextInput) nextInput.focus();
+        showToast(`Added "${val}"`);
+      }
+
+      function purgeSite(siteId) {
+        const target = state.sites.find(s => s.id === siteId);
+        state.sites = state.sites.filter(s => s.id !== siteId);
+        if (state.rundown.siteTeams && state.rundown.siteTeams[siteId]) {
+          delete state.rundown.siteTeams[siteId];
+        }
+        ensureSelectedSite();
+        saveState();
+        render();
+        showToast(`Deleted "${target ? target.address : 'Site'}"`, 'amber');
+      }
+
+      // =======================================================================
+      // 7. READ-ONLY LIVE SOP SYNC (Google Sheet GET)
+      // =======================================================================
+      async function syncLiveSops(isManual) {
+        const url = state.webhookUrl.trim();
+        if (!url) {
+          syncStatus = 'demo';
+          if (isManual) showToast('Enter your Google Sheet Webhook URL in Setup first.', 'amber');
+          render();
+          return;
+        }
+
+        syncStatus = 'syncing';
+        render();
+
+        try {
+          const resp = await fetch(url, { method: 'GET', cache: 'no-store' });
+          if (!resp.ok) throw new Error('HTTP ' + resp.status);
+          const data = await resp.json();
+          if (!data || data.status !== 'ok') throw new Error('Invalid response');
+
+          if (Array.isArray(data.sops) && data.sops.length > 0) {
+            state.checklistItems = data.sops.map((s, i) => ({
+              id: String(s.id || 'synced-sop-' + i),
+              title: String(s.title || 'Untitled SOP'),
+              category: String(s.category || 'Protocol'),
+              walkthrough: String(s.steps || ''),
+              isSynced: true
+            }));
+          }
+
+          if (Array.isArray(data.priorities) && data.priorities.length > 0) {
+            const syncedTexts = data.priorities.map(p => String(p.text || '').trim()).filter(Boolean);
+            const custom = state.rundown.priorities.filter(
+              p => p !== 'priority-task-alpha' && p !== 'priority-task-beta' && !syncedTexts.includes(p)
+            );
+            state.rundown.priorities = [...syncedTexts, ...custom];
+            const activeSet = new Set(state.rundown.activePriorities.filter(p => state.rundown.priorities.includes(p)));
+            syncedTexts.forEach(t => activeSet.add(t));
+            state.rundown.activePriorities = Array.from(activeSet);
+          }
+
+          if (Array.isArray(data.reminders) && data.reminders.length > 0) {
+            const prevActive = {};
+            state.rundown.reminders.forEach(r => { prevActive[r.id] = r.active; });
+            const customRems = state.rundown.reminders.filter(r => !r.isSynced && !String(r.id).startsWith('rem-'));
+            const syncedRems = data.reminders.map((r, i) => {
+              const id = String(r.id || 'synced-rem-' + i);
+              return {
+                id,
+                active: Object.prototype.hasOwnProperty.call(prevActive, id) ? prevActive[id] : true,
+                isSynced: true,
+                text: String(r.text || '').trim()
+              };
+            }).filter(r => r.text);
+            state.rundown.reminders = [...syncedRems, ...customRems];
+          }
+
+          state.syncMeta = {
+            lastSyncedAt: data.updatedAt || new Date().toISOString(),
+            hasSyncedData: true
+          };
+          syncStatus = 'live';
+          saveState();
+          render();
+          if (isManual) showToast('Live SOPs synced from Google Sheet!');
+        } catch (err) {
+          syncStatus = state.syncMeta.hasSyncedData ? 'cached' : 'demo';
+          render();
+          if (isManual) showToast('Sync failed — using local/cached SOPs.', 'amber');
+        }
+      }
+
+      // =======================================================================
+      // 8. SLACK GENERATORS
+      // =======================================================================
+      function buildRundownSlack() {
+        const r = state.rundown;
+        const lines = [];
+        lines.push(`*${r.shiftLabel || 'Overnight Shift'} | ${r.dayDate || ''}*`);
+        lines.push('Good Morning Everyone!');
+        lines.push('');
+        lines.push('*Please Read*');
+        if (r.activePriorities.length > 0) {
+          const prioStr = r.activePriorities.map(p => '`' + p + '`').join(' | ');
+          lines.push(`• Priority assignments: ${prioStr}`);
+        }
+        if (r.botFocus && r.botFocus.trim()) {
+          lines.push(`• ${r.botFocus.trim()}`);
+        }
+        lines.push('');
+        lines.push('*Sites & Teams*');
+        if (state.sites.length === 0) {
+          lines.push('• _(No sites added yet)_');
+        } else {
+          state.sites.forEach(site => {
+            const team = (r.siteTeams && r.siteTeams[site.id]) || [];
+            const mentions = team.length ? team.map(n => '@' + n).join(' ') : '_Unassigned_';
+            lines.push(`• \`${site.address}\`: ${mentions}`);
+            if (r.includeWifiInSlack) {
+              const creds = [];
+              if (site.wifi.trim()) creds.push(`Wi-Fi: ${site.wifi.trim()}`);
+              if (site.doorCode.trim()) creds.push(`Door Code: ${site.doorCode.trim()}`);
+              if (creds.length) lines.push(`   ↳ ${creds.join(' | ')}`);
+            }
+          });
+        }
+
+        const activeRems = r.reminders.filter(rem => rem.active && rem.text.trim());
+        if (activeRems.length > 0) {
+          lines.push('');
+          lines.push('*Reminders*');
+          activeRems.forEach(rem => lines.push(`• ${rem.text.trim()}`));
+        }
+        return lines.join('\n');
+      }
+
+      function buildPassdownSlack() {
+        const pd = state.passdown;
+        const lines = [];
+        let header = pd.headerLine || 'Shift Handoff';
+        if (pd.mentions && pd.mentions.trim()) header += ' ' + pd.mentions.trim();
+        if (pd.cc && pd.cc.trim()) header += ' CC: ' + pd.cc.trim();
+        lines.push(header);
+
+        if (state.sites.length === 0) {
+          lines.push('\n_(No sites added yet)_');
+          return lines.join('\n');
+        }
+
+        state.sites.forEach(site => {
+          lines.push('');
+          lines.push('`' + site.address + '`');
+          site.devices.forEach(dev => {
+            if (dev.ok) {
+              lines.push(`${dev.name}✅`);
+            } else {
+              const notePart = dev.note && dev.note.trim() ? ` (${dev.note.trim()})` : '';
+              lines.push(`${dev.name}${notePart} ❌`);
+            }
+          });
+
+          const inv = site.inventory;
+          lines.push('');
+          lines.push(`SSDs: ${inv.ssdGlove || 0}x Glove / ${inv.ssdBlock || 0}x Block`);
+          let batLine = `Batteries: ${inv.batGlove || 0}x Glove / ${inv.batHead || 0}x Head / ${inv.batRyobi || 0}x RYOBI`;
+          if (inv.bat1454 && inv.bat1454 !== '0') batLine += ` / ${inv.bat1454}x 14.54 V`;
+          lines.push(batLine);
+          if ((inv.ryobiChargers && inv.ryobiChargers !== '0') || (inv.inverters && inv.inverters !== '0')) {
+            lines.push(`${inv.ryobiChargers || 0}x RYOBI Chargers / ${inv.inverters || 0}x Inverters`);
+          }
+          if (inv.yealinkHeadsets && inv.yealinkHeadsets.trim()) {
+            lines.push(`YeaLink Headsets: ${inv.yealinkHeadsets.trim()}`);
+          }
+          lines.push(`WMB stands: ${inv.wmbStands || 0}x`);
+          lines.push(`Screw on phone mounts: ${inv.phoneMounts || 0}x`);
+          if (inv.routerNum && inv.routerNum.trim()) {
+            lines.push(`Router: ${inv.routerNum.trim()}`);
+          }
+          if (site.notes && site.notes.trim()) {
+            lines.push('');
+            lines.push(`*Notes:* ${site.notes.trim()}`);
+          }
+        });
+
+        return lines.join('\n');
+      }
+
+      // =======================================================================
+      // 9. COMPLETE & LOG SHIFT
+      // =======================================================================
+      async function completeAndLogShift() {
+        if (!state.coordinatorName.trim()) {
+          profileOpen = true;
+          profileError = 'Please enter your Coordinator Name before logging a shift.';
+          render();
+          const nameEl = document.getElementById('coord-name-input');
+          if (nameEl) nameEl.focus();
+          return;
+        }
+
+        const checklistSummary = state.checklistItems.map(item => {
+          const st = state.checklistStatus[item.id];
+          const label = st === 'done' ? 'DONE' : (st === 'na' ? 'N/A' : 'UNCHECKED');
+          return `[${label}] ${item.title}`;
+        }).join('\n');
+
+        const siteNames = state.sites.map(s => s.address).join(', ') || 'None';
+        const passDownText = buildPassdownSlack();
+        const combinedPassDown = state.checklistNotes.trim()
+          ? `Shift Notes: ${state.checklistNotes.trim()}\n\n${passDownText}`
+          : passDownText;
+
+        const entry = {
+          id: 'log-' + Date.now(),
+          timestamp: new Date().toLocaleString(),
+          coordinatorName: state.coordinatorName.trim(),
+          coordinatorEmail: state.coordinatorEmail.trim(),
+          shiftDate: state.rundown.dayDate || getDateParts().fullDate,
+          sites: siteNames,
+          checklistSummary,
+          passDown: combinedPassDown
+        };
+
+        state.history.unshift(entry);
+        if (state.history.length > 50) state.history = state.history.slice(0, 50);
+        saveState();
+        render();
+
+        const url = state.webhookUrl.trim();
+        if (url) {
+          try {
+            await fetch(url, {
+              method: 'POST',
+              mode: 'no-cors',
+              headers: { 'Content-Type': 'text/plain' },
+              body: JSON.stringify(entry)
+            });
+            showToast('Shift logged locally & sent to Google Sheet!');
+          } catch (e) {
+            showToast('Saved locally (Google Sheet POST failed).', 'amber');
+          }
+        } else {
+          showToast('Shift saved to local History!');
+        }
+      }
+
+      // =======================================================================
+      // 10. RENDER FUNCTIONS
+      // =======================================================================
+      function renderSyncPill() {
+        const labels = {
+          live: 'Live Synced',
+          syncing: 'Syncing...',
+          cached: 'Cached Offline',
+          demo: 'Local Demo'
+        };
+        return `<span class="sync-pill ${syncStatus}"><span class="sync-dot"></span>${labels[syncStatus] || 'Local Demo'}</span>`;
+      }
+
+      function renderHeaderAndNav() {
+        const hasName = Boolean(state.coordinatorName.trim());
+        const profileLabel = hasName
+          ? `${esc(state.coordinatorName)}${state.coordinatorEmail.trim() ? ` <span>(${esc(state.coordinatorEmail)})</span>` : ''}`
+          : 'Set Coordinator Name & Email';
+
+        return `
+          <header class="top-header">
+            <div class="brand">
+              <div class="brand-icon">OS</div>
+              <div class="brand-title">Ops Coordinator Shift Hub</div>
+            </div>
+            <div class="header-actions">
+              ${renderSyncPill()}
+              <button type="button" class="btn btn-sm btn-secondary" data-action="sync-sops">Sync SOPs</button>
+            </div>
+          </header>
+
+          <div class="profile-bar">
+            <button type="button" class="profile-trigger ${hasName ? '' : 'missing'}" data-action="toggle-profile">
+              <span class="profile-text">Coordinator: ${profileLabel}</span>
+              <span class="profile-edit-label">${profileOpen ? 'Close' : 'Edit'}</span>
+            </button>
+            ${profileOpen ? `
+              <div class="profile-form">
+                ${profileError ? `<div class="profile-error">${esc(profileError)}</div>` : ''}
+                <div class="field-grid two-col">
+                  <div>
+                    <label class="field-label">Coordinator Name *</label>
+                    <input id="coord-name-input" type="text" class="input" data-input="coord-name" value="${esc(state.coordinatorName)}" placeholder="Your full name" />
+                  </div>
+                  <div>
+                    <label class="field-label">Coordinator Email (for receipts)</label>
+                    <input type="email" class="input" data-input="coord-email" value="${esc(state.coordinatorEmail)}" placeholder="you@example.com" />
+                  </div>
+                </div>
+                <div style="display:flex; justify-content:flex-end;">
+                  <button type="button" class="btn btn-sm btn-primary" data-action="close-profile">Save Profile</button>
+                </div>
+              </div>
+            ` : ''}
+          </div>
+
+          <nav class="tab-nav">
+            <button type="button" class="tab-btn ${state.activeTab === 'rundown' ? 'active' : ''}" data-action="switch-tab" data-tab="rundown">1. Rundown</button>
+            <button type="button" class="tab-btn ${state.activeTab === 'checklist' ? 'active' : ''}" data-action="switch-tab" data-tab="checklist">2. Checklist</button>
+            <button type="button" class="tab-btn ${state.activeTab === 'passdown' ? 'active' : ''}" data-action="switch-tab" data-tab="passdown">3. Pass-Down</button>
+            <button type="button" class="tab-btn ${state.activeTab === 'setup' ? 'active' : ''}" data-action="switch-tab" data-tab="setup">4. Setup</button>
+          </nav>
+        `;
+      }
+
+      function renderRundownTab() {
+        ensureSelectedSite();
+        const r = state.rundown;
+        const selectedSite = state.sites.find(s => s.id === selectedSiteId) || null;
+        const slackText = buildRundownSlack();
+
+        return `
+          <!-- Shift Info -->
+          <section class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Start-of-Shift Rundown</div>
+                <div class="card-subtitle">Build and copy your team's shift priorities &amp; site assignments.</div>
+              </div>
+            </div>
+            <div class="field-grid two-col">
+              <div>
+                <label class="field-label">Shift Label</label>
+                <input type="text" class="input" data-input="rundown" data-field="shiftLabel" value="${esc(r.shiftLabel)}" />
+              </div>
+              <div>
+                <label class="field-label">Day &amp; Date</label>
+                <input type="text" class="input" data-input="rundown" data-field="dayDate" value="${esc(r.dayDate)}" />
+              </div>
+            </div>
+            <div>
+              <label class="field-label">Bot / Special Focus Line</label>
+              <input type="text" class="input" data-input="rundown" data-field="botFocus" value="${esc(r.botFocus)}" placeholder="Optional focus note..." />
+            </div>
+          </section>
+
+          <!-- Priority Library -->
+          <section class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Reusable Priority Library</div>
+                <div class="card-subtitle">Tap to toggle active priorities for tonight's shift.</div>
+              </div>
+            </div>
+            <div class="chip-wrap">
+              ${r.priorities.map((p, idx) => {
+                const isActive = r.activePriorities.includes(p);
+                const delKey = 'del-prio-' + idx;
+                const isArmed = armedConfirmKey === delKey;
+                return `
+                  <div class="chip ${isActive ? 'active-indigo' : ''}">
+                    <button type="button" data-action="toggle-priority" data-index="${idx}" style="font-family:var(--font-mono); font-size:11.5px;">${esc(p)}</button>
+                    <button type="button" class="chip-del ${isArmed ? 'armed' : ''}" data-action="delete-priority" data-index="${idx}" title="Remove priority">${isArmed ? 'Confirm?' : '×'}</button>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+            <div class="input-row">
+              <input id="new-priority-input" type="text" class="input input-mono" data-enter="add-priority" placeholder="Add priority tag (e.g. task-name)..." />
+              <button type="button" class="btn btn-primary" data-action="add-priority">+ Add</button>
+            </div>
+          </section>
+
+          <!-- Compact Horizontal Site Switcher -->
+          <section class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Sites &amp; Teams (${state.sites.length})</div>
+                <div class="card-subtitle">Add 1 to 6+ sites cleanly. Tap a site pill to edit its details and RDOs.</div>
+              </div>
+            </div>
+            <div class="input-row">
+              <input id="rundown-add-site" type="text" class="input" data-enter="add-site-rundown" placeholder="Enter site address & press Enter..." />
+              <button type="button" class="btn btn-primary" data-action="add-site-rundown">+ Add Site</button>
+            </div>
+
+            ${state.sites.length === 0 ? `
+              <div class="empty-state">
+                <p>No sites added yet. Type a site address above or load a sample demo site to test the workflow.</p>
+                <button type="button" class="btn btn-emerald" data-action="load-demo-site">Load Sample Demo Site</button>
+              </div>
+            ` : `
+              <div class="site-pills-row">
+                ${state.sites.map(site => {
+                  const count = ((r.siteTeams && r.siteTeams[site.id]) || []).length;
+                  return `
+                    <button type="button" class="site-pill ${site.id === selectedSiteId ? 'selected' : ''}" data-action="select-site" data-site="${esc(site.id)}">
+                      <span>${esc(site.address)}</span>
+                      <span class="pill-badge sky">${count} RDOs</span>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+
+              ${selectedSite ? (() => {
+                const assigned = (r.siteTeams && r.siteTeams[selectedSite.id]) || [];
+                const delKey = 'del-site-' + selectedSite.id;
+                const isArmed = armedConfirmKey === delKey;
+                return `
+                  <div class="site-editor">
+                    <div class="card-header">
+                      <div style="flex:1; min-width:180px;">
+                        <label class="field-label">Site Name / Address</label>
+                        <input type="text" class="input" data-input="site-meta" data-site="${esc(selectedSite.id)}" data-field="address" value="${esc(selectedSite.address)}" />
+                      </div>
+                      <button type="button" class="btn btn-sm ${isArmed ? 'btn-danger-solid' : 'btn-danger-ghost'}" data-action="delete-site" data-site="${esc(selectedSite.id)}" style="margin-top:18px;">
+                        ${isArmed ? 'Confirm Delete?' : 'Delete Site'}
+                      </button>
+                    </div>
+
+                    <div class="field-grid two-col">
+                      <div>
+                        <label class="field-label">Wi-Fi (Network / Password)</label>
+                        <input type="text" class="input" data-input="site-meta" data-site="${esc(selectedSite.id)}" data-field="wifi" value="${esc(selectedSite.wifi)}" placeholder="Network / Password" />
+                      </div>
+                      <div>
+                        <label class="field-label">Door Code</label>
+                        <input type="text" class="input" data-input="site-meta" data-site="${esc(selectedSite.id)}" data-field="doorCode" value="${esc(selectedSite.doorCode)}" placeholder="e.g. 1234#" />
+                      </div>
+                    </div>
+
+                    <label class="toggle-row">
+                      <span style="font-size:12px; color:var(--text-main);">Include Wi-Fi &amp; Door Code in Slack Rundown</span>
+                      <input type="checkbox" data-change="toggle-wifi-slack" ${r.includeWifiInSlack ? 'checked' : ''} />
+                    </label>
+
+                    <div>
+                      <label class="field-label">Assign Team Roster (@RDOs) to this Site</label>
+                      ${state.roster.length === 0 ? `<p style="font-size:12px; color:var(--text-dim); margin-bottom:8px;">No RDOs in roster yet. Add your first team member below.</p>` : `
+                        <div class="chip-wrap" style="margin-bottom:8px;">
+                          ${state.roster.map((name, idx) => {
+                            const on = assigned.includes(name);
+                            return `<button type="button" class="chip ${on ? 'active-sky' : ''}" data-action="toggle-rdo-site" data-site="${esc(selectedSite.id)}" data-index="${idx}">@${esc(name)}</button>`;
+                          }).join('')}
+                        </div>
+                      `}
+                      <div class="input-row">
+                        <input id="rundown-add-rdo" type="text" class="input" data-enter="add-rdo-rundown" placeholder="Add RDO name (e.g. Alex Rivera)..." />
+                        <button type="button" class="btn btn-secondary" data-action="add-rdo-rundown">+ Add RDO</button>
+                      </div>
+                    </div>
+                  </div>
+                `;
+              })() : ''}
+            `}
+          </section>
+
+          <!-- Reminders -->
+          <section class="card">
+            <div class="card-title">Shift Reminders</div>
+            <div style="display:flex; flex-direction:column; gap:6px;">
+              ${r.reminders.map((rem, idx) => `
+                <label class="toggle-row">
+                  <span style="font-size:12px; color:${rem.active ? 'var(--text-main)' : 'var(--text-dim)'};">${esc(rem.text)}</span>
+                  <input type="checkbox" data-change="toggle-reminder" data-index="${idx}" ${rem.active ? 'checked' : ''} />
+                </label>
+              `).join('')}
+            </div>
+            <div class="input-row">
+              <input id="new-reminder-input" type="text" class="input" data-enter="add-reminder" placeholder="Add a custom reminder..." />
+              <button type="button" class="btn btn-secondary" data-action="add-reminder">+ Add</button>
+            </div>
+          </section>
+
+          <!-- Live Slack Preview -->
+          <section class="card">
+            <div class="card-header">
+              <div class="card-title">Slack Rundown Preview</div>
+              <button type="button" class="btn btn-emerald" data-action="copy-rundown">Copy for Slack</button>
+            </div>
+            <div class="slack-preview">${esc(slackText)}</div>
+          </section>
+        `;
+      }
+
+      function renderChecklistTab() {
+        const total = state.checklistItems.length;
+        const verified = state.checklistItems.filter(i => {
+          const st = state.checklistStatus[i.id];
+          return st === 'done' || st === 'na';
+        }).length;
+        const pct = total > 0 ? Math.round((verified / total) * 100) : 0;
+
+        return `
+          <section class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Shift Checklist &amp; Walkthroughs</div>
+                <div class="card-subtitle">Tap Done or No Issues / N/A for each item. Expand walkthroughs anytime.</div>
+              </div>
+              <span style="font-size:13px; font-weight:700; color:${pct === 100 ? 'var(--emerald)' : 'var(--text-main)'};">${verified} / ${total} Verified</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" style="width:${pct}%;"></div>
+            </div>
+          </section>
+
+          ${state.checklistItems.map(item => {
+            const st = state.checklistStatus[item.id] || '';
+            const open = Boolean(expandedWalkthroughs[item.id]);
+            return `
+              <article class="sop-card ${st === 'done' ? 'status-done' : st === 'na' ? 'status-na' : ''}">
+                <div class="card-header">
+                  <div style="display:flex; flex-direction:column; gap:5px;">
+                    <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                      <span class="badge badge-cat">${esc(item.category || 'SOP')}</span>
+                      ${item.isSynced ? '<span class="badge badge-sheet">Managed via Sheet</span>' : ''}
+                    </div>
+                    <div class="card-title">${esc(item.title)}</div>
+                  </div>
+                  ${st ? `<span class="badge ${st === 'done' ? 'badge-done' : 'badge-na'}">${st === 'done' ? 'Done' : 'N/A'}</span>` : ''}
+                </div>
+
+                <div class="sop-actions">
+                  <button type="button" class="sop-btn ${st === 'done' ? 'done-active' : ''}" data-action="set-sop" data-id="${esc(item.id)}" data-status="done">✓ Done</button>
+                  <button type="button" class="sop-btn ${st === 'na' ? 'na-active' : ''}" data-action="set-sop" data-id="${esc(item.id)}" data-status="na">— No Issues / N/A</button>
+                </div>
+
+                <button type="button" class="walkthrough-toggle" data-action="toggle-walkthrough" data-id="${esc(item.id)}">
+                  <span>${open ? 'Hide Walkthrough' : 'View Walkthrough'}</span>
+                  <span>${open ? '▲' : '▼'}</span>
+                </button>
+                ${open ? `<div class="walkthrough-body">${esc(item.walkthrough || 'No walkthrough steps provided.')}</div>` : ''}
+              </article>
+            `;
+          }).join('')}
+
+          <section class="card">
+            <div>
+              <label class="field-label">Optional Shift Notes</label>
+              <textarea class="textarea" data-input="checklist-notes" placeholder="Any handoff notes, escalations, or issues from tonight...">${esc(state.checklistNotes)}</textarea>
+            </div>
+            <button type="button" class="btn btn-lg btn-emerald btn-full" data-action="complete-shift">Complete &amp; Log Shift</button>
+          </section>
+        `;
+      }
+
+      function renderPassdownTab() {
+        ensureSelectedSite();
+        const pd = state.passdown;
+        const selectedSite = state.sites.find(s => s.id === selectedSiteId) || null;
+        const slackText = buildPassdownSlack();
+
+        return `
+          <!-- Handoff Header -->
+          <section class="card">
+            <div class="card-title">End-of-Shift Pass-Down Header</div>
+            <div>
+              <label class="field-label">Shift Handoff Line</label>
+              <input type="text" class="input" data-input="passdown" data-field="headerLine" value="${esc(pd.headerLine)}" />
+            </div>
+            <div class="field-grid two-col">
+              <div>
+                <label class="field-label">@Mentions</label>
+                <input type="text" class="input" data-input="passdown" data-field="mentions" value="${esc(pd.mentions)}" placeholder="e.g. @Lead1 @Lead2" />
+              </div>
+              <div>
+                <label class="field-label">CC:</label>
+                <input type="text" class="input" data-input="passdown" data-field="cc" value="${esc(pd.cc)}" placeholder="e.g. @Manager" />
+              </div>
+            </div>
+          </section>
+
+          <!-- Site Switcher & Focused Gear Card -->
+          <section class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Site Equipment &amp; Inventory (${state.sites.length})</div>
+                <div class="card-subtitle">Tap any device to toggle ✅ / ❌. Issues open an inline note field.</div>
+              </div>
+            </div>
+            <div class="input-row">
+              <input id="passdown-add-site" type="text" class="input" data-enter="add-site-passdown" placeholder="Add site address & press Enter..." />
+              <button type="button" class="btn btn-primary" data-action="add-site-passdown">+ Add Site</button>
+            </div>
+
+            ${state.sites.length === 0 ? `
+              <div class="empty-state">
+                <p>No sites added yet. Add a site above or load a sample demo site with pre-filled gear.</p>
+                <button type="button" class="btn btn-emerald" data-action="load-demo-site">Load Sample Demo Site</button>
+              </div>
+            ` : `
+              <div class="site-pills-row">
+                ${state.sites.map(site => {
+                  const totalDev = site.devices.length;
+                  const issueCount = site.devices.filter(d => !d.ok).length;
+                  const badgeCls = issueCount > 0 ? 'err' : 'ok';
+                  const badgeTxt = issueCount > 0 ? `✕ ${issueCount}` : `✓ ${totalDev}/${totalDev}`;
+                  return `
+                    <button type="button" class="site-pill ${site.id === selectedSiteId ? 'selected' : ''}" data-action="select-site" data-site="${esc(site.id)}">
+                      <span>${esc(site.address)}</span>
+                      <span class="pill-badge ${badgeCls}">${badgeTxt}</span>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+
+              ${selectedSite ? (() => {
+                const inv = selectedSite.inventory;
+                const delKey = 'del-site-' + selectedSite.id;
+                const isArmed = armedConfirmKey === delKey;
+                return `
+                  <div class="site-editor">
+                    <div class="card-header">
+                      <div class="card-title" style="font-family:var(--font-mono); color:var(--sky);">${esc(selectedSite.address)}</div>
+                      <button type="button" class="btn btn-sm ${isArmed ? 'btn-danger-solid' : 'btn-danger-ghost'}" data-action="delete-site" data-site="${esc(selectedSite.id)}">
+                        ${isArmed ? 'Confirm Delete?' : 'Delete Site'}
+                      </button>
+                    </div>
+
+                    <!-- Device Checklist -->
+                    <div style="display:flex; flex-direction:column; gap:7px;">
+                      <label class="field-label">Device Checklist</label>
+                      ${selectedSite.devices.length === 0 ? `<p style="font-size:12px; color:var(--text-dim);">No devices added yet. Add device IDs below.</p>` : ''}
+                      ${selectedSite.devices.map((dev, dIdx) => `
+                        <div class="device-row ${dev.ok ? '' : 'is-issue'}">
+                          <div class="device-top">
+                            <button type="button" class="device-toggle" data-action="toggle-device" data-site="${esc(selectedSite.id)}" data-index="${dIdx}">
+                              <span style="font-size:15px;">${dev.ok ? '✅' : '❌'}</span>
+                              <span>${esc(dev.name)}</span>
+                            </button>
+                            <button type="button" class="chip-del" data-action="remove-device" data-site="${esc(selectedSite.id)}" data-index="${dIdx}" title="Remove device">×</button>
+                          </div>
+                          ${!dev.ok ? `
+                            <input type="text" class="input" data-input="device-note" data-site="${esc(selectedSite.id)}" data-index="${dIdx}" value="${esc(dev.note)}" placeholder="Issue note (e.g. Ticketed and sending to shop)..." />
+                          ` : ''}
+                        </div>
+                      `).join('')}
+                      <div class="input-row">
+                        <input id="add-device-input" type="text" class="input input-mono" data-enter="add-device" data-site="${esc(selectedSite.id)}" placeholder="Add Device ID (e.g. unit-head-0101)..." />
+                        <button type="button" class="btn btn-secondary" data-action="add-device" data-site="${esc(selectedSite.id)}">+ Add</button>
+                      </div>
+                    </div>
+
+                    <div class="divider"></div>
+
+                    <!-- Compact 2-Column Inventory Grid -->
+                    <div>
+                      <label class="field-label" style="margin-bottom:8px;">Inventory Counts</label>
+                      <div class="inv-grid">
+                        <div>
+                          <label class="field-label">SSDs (Glove)</label>
+                          <input type="number" min="0" class="input" data-input="site-inv" data-site="${esc(selectedSite.id)}" data-field="ssdGlove" value="${esc(inv.ssdGlove)}" />
+                        </div>
+                        <div>
+                          <label class="field-label">SSDs (Block)</label>
+                          <input type="number" min="0" class="input" data-input="site-inv" data-site="${esc(selectedSite.id)}" data-field="ssdBlock" value="${esc(inv.ssdBlock)}" />
+                        </div>
+                        <div>
+                          <label class="field-label">Batteries (Glove)</label>
+                          <input type="number" min="0" class="input" data-input="site-inv" data-site="${esc(selectedSite.id)}" data-field="batGlove" value="${esc(inv.batGlove)}" />
+                        </div>
+                        <div>
+                          <label class="field-label">Batteries (Head)</label>
+                          <input type="number" min="0" class="input" data-input="site-inv" data-site="${esc(selectedSite.id)}" data-field="batHead" value="${esc(inv.batHead)}" />
+                        </div>
+                        <div>
+                          <label class="field-label">Batteries (RYOBI)</label>
+                          <input type="number" min="0" class="input" data-input="site-inv" data-site="${esc(selectedSite.id)}" data-field="batRyobi" value="${esc(inv.batRyobi)}" />
+                        </div>
+                        <div>
+                          <label class="field-label">Batteries (14.54V)</label>
+                          <input type="number" min="0" class="input" data-input="site-inv" data-site="${esc(selectedSite.id)}" data-field="bat1454" value="${esc(inv.bat1454)}" />
+                        </div>
+                        <div>
+                          <label class="field-label">RYOBI Chargers</label>
+                          <input type="number" min="0" class="input" data-input="site-inv" data-site="${esc(selectedSite.id)}" data-field="ryobiChargers" value="${esc(inv.ryobiChargers)}" />
+                        </div>
+                        <div>
+                          <label class="field-label">Inverters</label>
+                          <input type="number" min="0" class="input" data-input="site-inv" data-site="${esc(selectedSite.id)}" data-field="inverters" value="${esc(inv.inverters)}" />
+                        </div>
+                        <div>
+                          <label class="field-label">WMB Stands</label>
+                          <input type="number" min="0" class="input" data-input="site-inv" data-site="${esc(selectedSite.id)}" data-field="wmbStands" value="${esc(inv.wmbStands)}" />
+                        </div>
+                        <div>
+                          <label class="field-label">Phone Mounts</label>
+                          <input type="number" min="0" class="input" data-input="site-inv" data-site="${esc(selectedSite.id)}" data-field="phoneMounts" value="${esc(inv.phoneMounts)}" />
+                        </div>
+                        <div>
+                          <label class="field-label">YeaLink Headsets</label>
+                          <input type="text" class="input" data-input="site-inv" data-site="${esc(selectedSite.id)}" data-field="yealinkHeadsets" value="${esc(inv.yealinkHeadsets)}" placeholder="e.g. 2x (101, 102)" />
+                        </div>
+                        <div>
+                          <label class="field-label">Router #</label>
+                          <input type="text" class="input" data-input="site-inv" data-site="${esc(selectedSite.id)}" data-field="routerNum" value="${esc(inv.routerNum)}" placeholder="e.g. 12" />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label class="field-label">Site Notes</label>
+                      <input type="text" class="input" data-input="site-meta" data-site="${esc(selectedSite.id)}" data-field="notes" value="${esc(selectedSite.notes)}" placeholder="Optional handoff notes for this site..." />
+                    </div>
+                  </div>
+                `;
+              })() : ''}
+            `}
+          </section>
+
+          <!-- Multi-Site Slack Pass-Down Preview -->
+          <section class="card">
+            <div class="card-header">
+              <div class="card-title">Slack Pass-Down Preview</div>
+              <button type="button" class="btn btn-emerald" data-action="copy-passdown">Copy for Slack</button>
+            </div>
+            <div class="slack-preview">${esc(slackText)}</div>
+          </section>
+        `;
+      }
+
+      function renderSetupTab() {
+        const clearArmed = armedConfirmKey === 'clear-all-sites';
+        return `
+          <!-- Google Sheet Live Sync & Cloud Logger -->
+          <section class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Google Sheet Live Sync &amp; Cloud Logger</div>
+                <div class="card-subtitle">Paste your Apps Script Web App (/exec) URL to sync live SOPs and log shifts.</div>
+              </div>
+              ${renderSyncPill()}
+            </div>
+            <div class="input-row">
+              <input id="webhook-url-input" type="url" class="input input-mono" value="${esc(state.webhookUrl)}" placeholder="https://script.google.com/macros/s/.../exec" />
+              <button type="button" class="btn btn-primary" data-action="save-sync-webhook">Save &amp; Sync</button>
+            </div>
+            ${state.syncMeta.lastSyncedAt ? `<div style="font-size:11px; color:var(--text-muted);">Last synced: ${esc(new Date(state.syncMeta.lastSyncedAt).toLocaleString())}</div>` : ''}
+
+            <details class="accordion">
+              <summary>
+                <span>View / Copy Google Apps Script (doGet + doPost)</span>
+                <span>▼</span>
+              </summary>
+              <div class="code-box">${esc(GAS_SCRIPT)}</div>
+              <div style="margin-top:10px;">
+                <button type="button" class="btn btn-sm btn-emerald" data-action="copy-gas">Copy Apps Script</button>
+              </div>
+            </details>
+          </section>
+
+          <!-- Coordinator Profile -->
+          <section class="card">
+            <div class="card-title">Coordinator Profile</div>
+            <div class="field-grid two-col">
+              <div>
+                <label class="field-label">Coordinator Name</label>
+                <input type="text" class="input" data-input="coord-name" value="${esc(state.coordinatorName)}" placeholder="Your full name" />
+              </div>
+              <div>
+                <label class="field-label">Coordinator Email</label>
+                <input type="email" class="input" data-input="coord-email" value="${esc(state.coordinatorEmail)}" placeholder="you@example.com" />
+              </div>
+            </div>
+          </section>
+
+          <!-- Past Shifts History -->
+          <section class="card">
+            <div class="card-title">Past Shifts History (${state.history.length})</div>
+            ${state.history.length === 0 ? `<p style="font-size:12px; color:var(--text-dim);">No completed shifts logged yet. Complete a shift on Tab 2 to see it here.</p>` : `
+              <div style="display:flex; flex-direction:column; gap:8px;">
+                ${state.history.map(h => `
+                  <div class="history-card">
+                    <div class="history-meta">
+                      <strong style="color:var(--emerald);">${esc(h.coordinatorName)}</strong>
+                      <span style="color:var(--text-muted); font-size:11px;">${esc(h.timestamp)}</span>
+                    </div>
+                    <div style="font-size:11.5px; color:var(--text-muted);">
+                      Shift: ${esc(h.shiftDate)} • Sites: ${esc(h.sites)}
+                    </div>
+                    <details class="accordion" style="padding:6px 10px;">
+                      <summary><span>View Logged Details</span><span>▼</span></summary>
+                      <div class="code-box" style="white-space:pre-wrap;">${esc(h.checklistSummary)}\n\n${esc(h.passDown)}</div>
+                    </details>
+                  </div>
+                `).join('')}
+              </div>
+            `}
+          </section>
+
+          <!-- Manage Sites -->
+          <section class="card">
+            <div class="card-header">
+              <div class="card-title">Manage Sites (${state.sites.length})</div>
+              ${state.sites.length > 0 ? `
+                <button type="button" class="btn btn-sm ${clearArmed ? 'btn-danger-solid' : 'btn-danger-ghost'}" data-action="clear-all-sites">
+                  ${clearArmed ? 'Confirm Clear All?' : 'Clear All Sites'}
+                </button>
+              ` : ''}
+            </div>
+            ${state.sites.length === 0 ? `<p style="font-size:12px; color:var(--text-dim);">No saved sites.</p>` : `
+              <div style="display:flex; flex-direction:column; gap:6px;">
+                ${state.sites.map(site => {
+                  const delKey = 'del-site-' + site.id;
+                  const isArmed = armedConfirmKey === delKey;
+                  return `
+                    <div class="toggle-row" style="cursor:default;">
+                      <span style="font-size:12.5px; font-weight:600;">${esc(site.address)}</span>
+                      <button type="button" class="btn btn-sm ${isArmed ? 'btn-danger-solid' : 'btn-danger-ghost'}" data-action="delete-site" data-site="${esc(site.id)}">
+                        ${isArmed ? 'Confirm?' : 'Delete'}
+                      </button>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            `}
+          </section>
+
+          <!-- Backup Export / Import -->
+          <section class="card">
+            <div class="card-title">Backup &amp; Restore (JSON)</div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-secondary" data-action="export-json">Export JSON Backup</button>
+              <label class="btn btn-secondary" style="cursor:pointer;">
+                Import JSON Backup
+                <input type="file" id="import-json-file" accept=".json,application/json" style="display:none;" />
+              </label>
+            </div>
+          </section>
+        `;
+      }
+
+      function render() {
+        const root = document.getElementById('app');
+        if (!root) return;
+        let tabHtml = '';
+        if (state.activeTab === 'rundown') tabHtml = renderRundownTab();
+        else if (state.activeTab === 'checklist') tabHtml = renderChecklistTab();
+        else if (state.activeTab === 'passdown') tabHtml = renderPassdownTab();
+        else tabHtml = renderSetupTab();
+
+        root.innerHTML = `
+          ${renderHeaderAndNav()}
+          <main class="main-content">${tabHtml}</main>
+        `;
+      }
+
+      // =======================================================================
+      // 11. EVENT DELEGATION
+      // =======================================================================
+      function bindEvents() {
+        const root = document.getElementById('app');
+        if (!root) return;
+
+        root.addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-action]');
+          if (!btn) return;
+          const action = btn.dataset.action;
+
+          switch (action) {
+            case 'switch-tab':
+              state.activeTab = btn.dataset.tab;
+              armedConfirmKey = null;
+              saveState();
+              render();
+              break;
+
+            case 'toggle-profile':
+              profileOpen = !profileOpen;
+              profileError = '';
+              render();
+              break;
+
+            case 'close-profile':
+              profileOpen = false;
+              profileError = '';
+              saveState();
+              render();
+              showToast('Profile saved');
+              break;
+
+            case 'sync-sops':
+              syncLiveSops(true);
+              break;
+
+            case 'load-demo-site':
+              loadSampleDemoSite();
+              break;
+
+            case 'select-site':
+              selectedSiteId = btn.dataset.site;
+              armedConfirmKey = null;
+              render();
+              break;
+
+            case 'add-site-rundown':
+              addSiteFromInput('rundown-add-site');
+              break;
+
+            case 'add-site-passdown':
+              addSiteFromInput('passdown-add-site');
+              break;
+
+            case 'delete-site': {
+              const sid = btn.dataset.site;
+              handleTwoTap('del-site-' + sid, () => purgeSite(sid));
+              break;
+            }
+
+            case 'clear-all-sites':
+              handleTwoTap('clear-all-sites', () => {
+                state.sites = [];
+                state.rundown.siteTeams = {};
+                selectedSiteId = null;
+                saveState();
+                render();
+                showToast('All sites cleared', 'amber');
+              });
+              break;
+
+            case 'toggle-priority': {
+              const idx = Number(btn.dataset.index);
+              const prio = state.rundown.priorities[idx];
+              if (!prio) return;
+              const pos = state.rundown.activePriorities.indexOf(prio);
+              if (pos > -1) state.rundown.activePriorities.splice(pos, 1);
+              else state.rundown.activePriorities.push(prio);
+              saveState();
+              render();
+              break;
+            }
+
+            case 'delete-priority': {
+              const idx = Number(btn.dataset.index);
+              handleTwoTap('del-prio-' + idx, () => {
+                const prio = state.rundown.priorities[idx];
+                state.rundown.priorities.splice(idx, 1);
+                state.rundown.activePriorities = state.rundown.activePriorities.filter(p => p !== prio);
+                saveState();
+                render();
+                showToast('Priority removed', 'amber');
+              });
+              break;
+            }
+
+            case 'add-priority': {
+              const inp = document.getElementById('new-priority-input');
+              if (!inp) return;
+              const val = inp.value.trim();
+              if (!val) return;
+              if (!state.rundown.priorities.includes(val)) state.rundown.priorities.push(val);
+              if (!state.rundown.activePriorities.includes(val)) state.rundown.activePriorities.push(val);
+              saveState();
+              render();
+              const nextInp = document.getElementById('new-priority-input');
+              if (nextInp) nextInp.focus();
+              showToast('Priority added');
+              break;
+            }
+
+            case 'add-rdo-rundown': {
+              const inp = document.getElementById('rundown-add-rdo');
+              if (!inp) return;
+              const val = inp.value.trim().replace(/^@+/, '');
+              if (!val) return;
+              if (!state.roster.includes(val)) state.roster.push(val);
+              if (selectedSiteId) {
+                if (!state.rundown.siteTeams[selectedSiteId]) state.rundown.siteTeams[selectedSiteId] = [];
+                if (!state.rundown.siteTeams[selectedSiteId].includes(val)) state.rundown.siteTeams[selectedSiteId].push(val);
+              }
+              saveState();
+              render();
+              showToast(`Added @${val}`);
+              break;
+            }
+
+            case 'toggle-rdo-site': {
+              const sid = btn.dataset.site;
+              const name = state.roster[Number(btn.dataset.index)];
+              if (!sid || !name) return;
+              if (!state.rundown.siteTeams[sid]) state.rundown.siteTeams[sid] = [];
+              const arr = state.rundown.siteTeams[sid];
+              const pos = arr.indexOf(name);
+              if (pos > -1) arr.splice(pos, 1);
+              else arr.push(name);
+              saveState();
+              render();
+              break;
+            }
+
+            case 'add-reminder': {
+              const inp = document.getElementById('new-reminder-input');
+              if (!inp) return;
+              const val = inp.value.trim();
+              if (!val) return;
+              state.rundown.reminders.push({ id: 'custom-rem-' + Date.now(), active: true, isSynced: false, text: val });
+              saveState();
+              render();
+              showToast('Reminder added');
+              break;
+            }
+
+            case 'copy-rundown':
+              copyToClipboard(buildRundownSlack(), btn);
+              break;
+
+            case 'set-sop': {
+              const id = btn.dataset.id;
+              const status = btn.dataset.status;
+              state.checklistStatus[id] = state.checklistStatus[id] === status ? '' : status;
+              saveState();
+              render();
+              break;
+            }
+
+            case 'toggle-walkthrough': {
+              const id = btn.dataset.id;
+              expandedWalkthroughs[id] = !expandedWalkthroughs[id];
+              render();
+              break;
+            }
+
+            case 'complete-shift':
+              completeAndLogShift();
+              break;
+
+            case 'add-device': {
+              const sid = btn.dataset.site;
+              const inp = document.getElementById('add-device-input');
+              const site = state.sites.find(s => s.id === sid);
+              if (!inp || !site) return;
+              const val = inp.value.trim();
+              if (!val) return;
+              site.devices.push({ id: 'dev-' + Date.now(), name: val, ok: true, note: '' });
+              saveState();
+              render();
+              const nextInp = document.getElementById('add-device-input');
+              if (nextInp) nextInp.focus();
+              break;
+            }
+
+            case 'toggle-device': {
+              const site = state.sites.find(s => s.id === btn.dataset.site);
+              const dev = site && site.devices[Number(btn.dataset.index)];
+              if (!dev) return;
+              dev.ok = !dev.ok;
+              saveState();
+              render();
+              break;
+            }
+
+            case 'remove-device': {
+              const site = state.sites.find(s => s.id === btn.dataset.site);
+              if (!site) return;
+              site.devices.splice(Number(btn.dataset.index), 1);
+              saveState();
+              render();
+              break;
+            }
+
+            case 'copy-passdown':
+              copyToClipboard(buildPassdownSlack(), btn);
+              break;
+
+            case 'save-sync-webhook': {
+              const inp = document.getElementById('webhook-url-input');
+              if (!inp) return;
+              state.webhookUrl = inp.value.trim();
+              saveState();
+              if (state.webhookUrl) {
+                syncLiveSops(true);
+              } else {
+                syncStatus = 'demo';
+                render();
+                showToast('Webhook URL cleared', 'amber');
+              }
+              break;
+            }
+
+            case 'copy-gas':
+              copyToClipboard(GAS_SCRIPT, btn);
+              break;
+
+            case 'export-json': {
+              const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = 'ops-shift-hub-backup.json';
+              document.body.appendChild(a);
+              a.click();
+              document.body.removeChild(a);
+              URL.revokeObjectURL(url);
+              showToast('Backup JSON exported!');
+              break;
+            }
+          }
+        });
+
+        root.addEventListener('input', (e) => {
+          const el = e.target;
+          const type = el.dataset.input;
+          if (!type) return;
+
+          if (type === 'coord-name') {
+            state.coordinatorName = el.value;
+            profileError = '';
+            saveState();
+          } else if (type === 'coord-email') {
+            state.coordinatorEmail = el.value;
+            saveState();
+          } else if (type === 'rundown') {
+            state.rundown[el.dataset.field] = el.value;
+            saveState();
+            const preview = root.querySelector('.slack-preview');
+            if (preview && state.activeTab === 'rundown') preview.textContent = buildRundownSlack();
+          } else if (type === 'passdown') {
+            state.passdown[el.dataset.field] = el.value;
+            saveState();
+            const preview = root.querySelector('.slack-preview');
+            if (preview && state.activeTab === 'passdown') preview.textContent = buildPassdownSlack();
+          } else if (type === 'checklist-notes') {
+            state.checklistNotes = el.value;
+            saveState();
+          } else if (type === 'site-meta') {
+            const site = state.sites.find(s => s.id === el.dataset.site);
+            if (!site) return;
+            site[el.dataset.field] = el.value;
+            saveState();
+            const preview = root.querySelector('.slack-preview');
+            if (preview) {
+              preview.textContent = state.activeTab === 'rundown' ? buildRundownSlack() : buildPassdownSlack();
+            }
+          } else if (type === 'site-inv') {
+            const site = state.sites.find(s => s.id === el.dataset.site);
+            if (!site) return;
+            site.inventory[el.dataset.field] = el.value;
+            saveState();
+            const preview = root.querySelector('.slack-preview');
+            if (preview && state.activeTab === 'passdown') preview.textContent = buildPassdownSlack();
+          } else if (type === 'device-note') {
+            const site = state.sites.find(s => s.id === el.dataset.site);
+            const dev = site && site.devices[Number(el.dataset.index)];
+            if (!dev) return;
+            dev.note = el.value;
+            saveState();
+            const preview = root.querySelector('.slack-preview');
+            if (preview && state.activeTab === 'passdown') preview.textContent = buildPassdownSlack();
+          }
+        });
+
+        root.addEventListener('change', (e) => {
+          const el = e.target;
+          if (el.id === 'import-json-file') {
+            const file = el.files && el.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+              try {
+                const parsed = JSON.parse(reader.result);
+                if (parsed && typeof parsed === 'object') {
+                  safeStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+                  state = loadState();
+                  ensureSelectedSite();
+                  render();
+                  showToast('Backup JSON imported!');
+                }
+              } catch (err) {
+                showToast('Invalid JSON backup file.', 'rose');
+              }
+            };
+            reader.readAsText(file);
+            return;
+          }
+
+          const ch = el.dataset.change;
+          if (ch === 'toggle-wifi-slack') {
+            state.rundown.includeWifiInSlack = el.checked;
+            saveState();
+            render();
+          } else if (ch === 'toggle-reminder') {
+            const rem = state.rundown.reminders[Number(el.dataset.index)];
+            if (rem) {
+              rem.active = el.checked;
+              saveState();
+              render();
+            }
+          }
+        });
+
+        root.addEventListener('keydown', (e) => {
+          if (e.key !== 'Enter') return;
+          const act = e.target.dataset.enter;
+          if (!act) return;
+          e.preventDefault();
+          const fakeBtn = root.querySelector(`[data-action="${act}"]`);
+          if (fakeBtn) fakeBtn.click();
+        });
+      }
+
+      // =======================================================================
+      // 12. BOOTSTRAP ON DOMContentLoaded
+      // =======================================================================
+      document.addEventListener('DOMContentLoaded', () => {
+        render();
+        bindEvents();
+        if (state.webhookUrl.trim()) {
+          syncLiveSops(false);
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
