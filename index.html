@@ -925,7 +925,7 @@
 
 function doGet(e) {
   try {
-    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var ss = SpreadsheetApp.getActiveSpreadsheet() || SpreadsheetApp.openById('1OOXi9_ia561f5r8hScM0novWM6JveKu-bcsjiCYX4BU');
     var sheet = ss.getSheetByName('SOPs & Protocols');
     var sops = [];
     var priorities = [];
@@ -1028,7 +1028,7 @@ function doGet(e) {
 }
 
 function doPost(e) {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var ss = SpreadsheetApp.getActiveSpreadsheet() || SpreadsheetApp.openById('1OOXi9_ia561f5r8hScM0novWM6JveKu-bcsjiCYX4BU');
   var sheet = ss.getSheetByName('Shift Logs') || ss.getActiveSheet();
   var data = JSON.parse(e.postData.contents);
 
@@ -1348,6 +1348,7 @@ function doPost(e) {
         }
         return `
           <div class="typeahead-menu" role="listbox">
+            <div class="typeahead-item" style="font-size:11px; color:var(--text-muted); background:var(--bg-surface-2); cursor:default;"><span>Matching Priorities</span><span>${matches.length} found</span></div>
             ${matches.map(p => {
               const isActive = r.activePriorities.includes(p);
               return `
@@ -1378,6 +1379,7 @@ function doPost(e) {
         }
         return `
           <div class="typeahead-menu" role="listbox">
+            <div class="typeahead-item" style="font-size:11px; color:var(--text-muted); background:var(--bg-surface-2); cursor:default;"><span>Matching Sites</span><span>${matches.length} found</span></div>
             ${matches.map(d => `
               <button type="button" class="typeahead-item" data-action="pick-site-dropdown" data-address="${esc(d.address)}">
                 <span><strong>${esc(d.address)}</strong>${d.city ? ` <span style="color:var(--text-muted); font-size:11px;">(${esc(d.city)})</span>` : ''}</span>
@@ -1402,6 +1404,7 @@ function doPost(e) {
         }
         return `
           <div class="typeahead-menu" role="listbox">
+            <div class="typeahead-item" style="font-size:11px; color:var(--text-muted); background:var(--bg-surface-2); cursor:default;"><span>Matching RDOs</span><span>${matches.length} found</span></div>
             ${matches.map(n => {
               const alreadyOnSite = assigned.includes(n);
               return `
@@ -1615,7 +1618,7 @@ function doPost(e) {
           const resp = await fetch(url, { method: 'GET', cache: 'no-store' });
           if (!resp.ok) throw new Error('HTTP ' + resp.status);
           const data = await resp.json();
-          if (!data || data.status !== 'ok') throw new Error('Invalid response');
+          if (!data || data.status !== 'ok') throw new Error((data && data.message) ? data.message : 'Invalid response');
 
           if (Array.isArray(data.sops)) {
             state.checklistItems = data.sops.map((s, i) => ({
@@ -1706,7 +1709,7 @@ function doPost(e) {
         } catch (err) {
           syncStatus = state.syncMeta.hasSyncedData ? 'cached' : 'demo';
           render();
-          if (isManual) showToast('Sync failed — using local/cached SOPs.', 'amber');
+          if (isManual) showToast('Sync failed: ' + (err && err.message ? err.message : 'check /exec deployment'), 'amber');
         }
       }
 
@@ -2368,6 +2371,10 @@ function doPost(e) {
             <div class="input-row">
               <input id="webhook-url-input" type="url" class="input input-mono" value="${esc(state.webhookUrl)}" placeholder="https://script.google.com/macros/s/.../exec" />
               <button type="button" class="btn btn-primary" data-action="save-sync-webhook">Save &amp; Sync</button>
+            </div>
+            <div style="font-size:11.5px; color:var(--text-muted); display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
+              <span>Loaded: <strong>${state.checklistItems.length}</strong> SOPs • <strong>${state.rundown.priorities.length}</strong> Priorities • <strong>${state.roster.length}</strong> RDOs • <strong>${state.siteDirectory.length}</strong> Sites</span>
+              ${state.webhookUrl.trim() ? `<a href="${esc(state.webhookUrl.trim())}" target="_blank" rel="noopener" style="color:var(--sky); text-decoration:underline;">Open /exec JSON ↗</a>` : ''}
             </div>
             ${state.syncMeta.lastSyncedAt ? `<div style="font-size:11px; color:var(--text-muted);">Last synced: ${esc(new Date(state.syncMeta.lastSyncedAt).toLocaleString())}</div>` : ''}
 
