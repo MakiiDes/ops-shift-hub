@@ -383,6 +383,49 @@
       min-width: 0;
     }
 
+    .typeahead-wrap {
+      position: relative;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .typeahead-menu {
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      right: 0;
+      z-index: 45;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      box-shadow: 0 12px 24px rgba(0, 0, 0, 0.55);
+      max-height: 210px;
+      overflow-y: auto;
+    }
+
+    .typeahead-item {
+      width: 100%;
+      padding: 8px 11px;
+      text-align: left;
+      font-size: 12.5px;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .typeahead-item:last-child {
+      border-bottom: none;
+    }
+
+    .typeahead-item:hover,
+    .typeahead-item.active {
+      background: var(--indigo-bg);
+      color: #fff;
+    }
+
     /* Buttons */
     .btn {
       display: inline-flex;
@@ -902,11 +945,48 @@
     }
   }
 
+  var dirSheet = ss.getSheetByName('Site Directory') || ss.getSheetByName('Sites - PHX');
+  var siteDirectory = [];
+  if (dirSheet) {
+    var dRows = dirSheet.getDataRange().getValues();
+    for (var j = 1; j < dRows.length; j++) {
+      var dRow = dRows[j];
+      var loc = String(dRow[0] || '').trim();
+      if (!loc || loc.toLowerCase() === 'location') continue;
+      siteDirectory.push({
+        address: loc,
+        description: String(dRow[1] || '').trim(),
+        city: String(dRow[2] || '').trim(),
+        status: String(dRow[6] || '').trim(),
+        siteType: String(dRow[5] || '').trim(),
+        doorCode: String(dRow[7] || '').trim(),
+        wifiSsid: String(dRow[8] || '').trim(),
+        wifiPassword: String(dRow[9] || '').trim(),
+        router: String(dRow[10] || '').trim()
+      });
+    }
+  }
+
+  var lookupSheet = ss.getSheetByName('Site Quick Lookup');
+  var quickLookup = [];
+  if (lookupSheet) {
+    var lRows = lookupSheet.getDataRange().getValues();
+    for (var k = 0; k < lRows.length; k++) {
+      var lRow = lRows[k];
+      var nonEmpty = lRow.map(function(v) { return String(v || '').trim(); }).filter(Boolean);
+      if (nonEmpty.length > 0) {
+        quickLookup.push(nonEmpty);
+      }
+    }
+  }
+
   return ContentService.createTextOutput(JSON.stringify({
     status: 'ok',
     sops: sops,
     priorities: priorities,
     reminders: reminders,
+    siteDirectory: siteDirectory,
+    quickLookup: quickLookup,
     updatedAt: new Date().toISOString()
   })).setMimeType(ContentService.MimeType.JSON);
 }
@@ -1015,7 +1095,240 @@ function doPost(e) {
               { id: 'rem-3', active: true, isSynced: false, text: 'Report any hardware, network, or site issues promptly.' }
             ]
           },
-          roster: [],
+          roster: [
+            'Jazlyn Roehl',
+            'Jordan Suarez',
+            'Jacarri Marshall',
+            'Matthew Larrea',
+            'Guy Erran',
+            'Cindy Kennedy',
+            'Trey Davis',
+            'Zachary Vann',
+            'Ebiye Porbeni',
+            'Miguel Villa',
+            'Julio Martinez',
+            'Tafari Harris',
+            'Kenan Brooks',
+            'Angel Kyle Calacar',
+            'Josue Avila',
+            'Mikal Greenfield',
+            'Jacob Zamba',
+            'Mitchell Gant',
+            'Natalie Rodriguez',
+            'Derrick Sandstrom',
+            'Talon Roberts',
+            'Robert Rivera',
+            'Evyn Lafountaine',
+            'Brandon Martinez',
+            'April Williamson',
+            'Ryan Roach-Leyva',
+            'Adrian Braileanu',
+            'Zac Watson',
+            'Anthony Hurtado',
+            'Kade Carreon Velazquez',
+            'Branden Howard',
+            'Ophiel Ukatz',
+            'Jinx Torres',
+            'Ryan Lui',
+            'Kaidan Frenzel',
+            'Alex Ho',
+            'Karl Godfrey'
+          ],
+          rosterQuery: '',
+          siteDirectory: [
+            {
+                        "address": "1640 East Solano Drive",
+                        "description": "Uptown Phoenix Oasis | Pool \u2022 Fire Pit \u2022 BBQ",
+                        "city": "Phoenix",
+                        "status": "ACTIVE",
+                        "siteType": "A",
+                        "wifi": "Verizon_3NWT6H / water-ding7-fen",
+                        "doorCode": "112512",
+                        "router": "Router 03"
+            },
+            {
+                        "address": "1627 E Rancho Dr",
+                        "description": "Eclectic 5BR Uptown Retreat \ud83c\udf35 Pool \u2b50 Giant Chess \u2b50 Office \u2b50 BBQ \u2b50 Fire Pit \u2b50",
+                        "city": "Phoenix",
+                        "status": "ACTIVE",
+                        "siteType": "A",
+                        "wifi": "UptownRancho / UptownRancho8888",
+                        "doorCode": "2159",
+                        "router": "Router 16"
+            },
+            {
+                        "address": "1034 East Mariposa Street",
+                        "description": "Modern Central PHX Home / 4 Bed 2 Bath / Sleeps 10",
+                        "city": "Phoenix",
+                        "status": "ACTIVE",
+                        "siteType": "B",
+                        "wifi": "TMOBILE-BCBC / 8t5nxh6cv34",
+                        "doorCode": "2159",
+                        "router": "Router 02"
+            },
+            {
+                        "address": "5715 N 13th Pl",
+                        "description": "Lux Boho | Renovated | Family Friendly Home near Biltmore",
+                        "city": "Phoenix",
+                        "status": "ACTIVE",
+                        "siteType": "B",
+                        "wifi": "The Palms / Happyhour!",
+                        "doorCode": "6872",
+                        "router": ""
+            },
+            {
+                        "address": "2544 E Meadowbrook Ave",
+                        "description": "Sunset Hideaway: Your Luxury Dream Summer Retreat",
+                        "city": "Phoenix",
+                        "status": "ACTIVE",
+                        "siteType": "E",
+                        "wifi": "Sunset Hideaway / EnjoyYourStay2023!",
+                        "doorCode": "032159",
+                        "router": ""
+            },
+            {
+                        "address": "3118 East Minnezona Avenue",
+                        "description": "Camelback Corridor, 5 min from Airport, Pool & Sun",
+                        "city": "Phoenix",
+                        "status": "ACTIVE",
+                        "siteType": "E",
+                        "wifi": "t-mobile - a500 / b2ab926ad7",
+                        "doorCode": "2159",
+                        "router": ""
+            },
+            {
+                        "address": "3907 E Monterosa St",
+                        "description": "Monterosa Green - BEST WALKABLE LOCATION in Charming Arcadia Lite w/ SPA!",
+                        "city": "Phoenix",
+                        "status": "ACTIVE",
+                        "siteType": "E",
+                        "wifi": "Guestbook / Guestbook",
+                        "doorCode": "2159",
+                        "router": ""
+            },
+            {
+                        "address": "3818 North 35th Place",
+                        "description": "Prime Arcadia House with Pool and close to Restaurants + Shopping",
+                        "city": "Phoenix",
+                        "status": "ACTIVE",
+                        "siteType": "E",
+                        "wifi": "Setup-14C2 / cattle3239entry",
+                        "doorCode": "383585",
+                        "router": ""
+            },
+            {
+                        "address": "1522 W Myrtle Ave",
+                        "description": "Temp Hub",
+                        "city": "Phoenix",
+                        "status": "ACTIVE",
+                        "siteType": "HUB",
+                        "wifi": "",
+                        "doorCode": "0331 (Lock Box)",
+                        "router": "Removed"
+            },
+            {
+                        "address": "3430 North 36th Street",
+                        "description": "Stylish Home w/Casita, Grill, Mins to Airport",
+                        "city": "Phoenix",
+                        "status": "UPCOMING",
+                        "siteType": "C",
+                        "wifi": "",
+                        "doorCode": "",
+                        "router": ""
+            },
+            {
+                        "address": "3410 North 36th Street",
+                        "description": "Gated Oasis, Office, Firepit, BBQ, near Sky Harbor",
+                        "city": "Phoenix",
+                        "status": "UPCOMING",
+                        "siteType": "C",
+                        "wifi": "",
+                        "doorCode": "",
+                        "router": ""
+            },
+            {
+                        "address": "4301 E Campbell Ave",
+                        "description": "Palmera | Pool, Hot Tub, Cabana, Outdoor Kitchen, Fire Pit | Near Old Town Scottsdale",
+                        "city": "Phoenix",
+                        "status": "UPCOMING",
+                        "siteType": "D",
+                        "wifi": "",
+                        "doorCode": "",
+                        "router": ""
+            },
+            {
+                        "address": "4201 East Cheery Lynn Road",
+                        "description": "The Grove | Pool, Cabana, Outdoor Kitchen, Sleeps 20 | Arcadia, Near Old Town",
+                        "city": "Phoenix",
+                        "status": "UPCOMING",
+                        "siteType": "D",
+                        "wifi": "",
+                        "doorCode": "",
+                        "router": ""
+            },
+            {
+                        "address": "1852 N Grand",
+                        "description": "Instawork",
+                        "city": "Mesa",
+                        "status": "UPCOMING",
+                        "siteType": "R",
+                        "wifi": "",
+                        "doorCode": "",
+                        "router": ""
+            },
+            {
+                        "address": "4122 W Irwin Ave",
+                        "description": "Instawork",
+                        "city": "Phoenix",
+                        "status": "UPCOMING",
+                        "siteType": "R",
+                        "wifi": "",
+                        "doorCode": "",
+                        "router": ""
+            },
+            {
+                        "address": "620 E Auburn Dr",
+                        "description": "Instawork",
+                        "city": "Tempe",
+                        "status": "UPCOMING",
+                        "siteType": "R",
+                        "wifi": "",
+                        "doorCode": "",
+                        "router": ""
+            },
+            {
+                        "address": "913 N Salida Del Sol",
+                        "description": "Instawork",
+                        "city": "Chandler",
+                        "status": "UPCOMING",
+                        "siteType": "R",
+                        "wifi": "",
+                        "doorCode": "",
+                        "router": ""
+            },
+            {
+                        "address": "3833 W Osborn Rd",
+                        "description": "Instawork",
+                        "city": "Phoenix",
+                        "status": "UPCOMING",
+                        "siteType": "R",
+                        "wifi": "",
+                        "doorCode": "",
+                        "router": ""
+            },
+            {
+                        "address": "7017 S 7th Ln",
+                        "description": "Instawork",
+                        "city": "Phoenix",
+                        "status": "UPCOMING",
+                        "siteType": "R",
+                        "wifi": "",
+                        "doorCode": "",
+                        "router": ""
+            }
+],
+          siteQuery: '',
+          quickLookup: [],
           sites: [],
           checklistItems: [
             {
@@ -1116,7 +1429,37 @@ function doPost(e) {
               }
               return merged;
             })(),
-            roster: Array.isArray(raw.roster) ? raw.roster.map(String) : def.roster,
+            roster: (() => {
+              const rawList = Array.isArray(raw.roster) ? raw.roster.map(v => extractTextValue(v)).filter(Boolean) : [];
+              const merged = rawList.length > 0 ? Array.from(new Set([...rawList, ...def.roster])) : def.roster.slice();
+              return merged;
+            })(),
+            rosterQuery: typeof raw.rosterQuery === 'string' ? raw.rosterQuery : '',
+            siteDirectory: (() => {
+              const rawDir = Array.isArray(raw.siteDirectory) ? raw.siteDirectory : [];
+              const byAddr = {};
+              def.siteDirectory.forEach(item => { byAddr[item.address.toLowerCase()] = item; });
+              rawDir.forEach(item => {
+                const addr = extractTextValue(item && item.address);
+                if (!addr) return;
+                const ssid = extractTextValue(item && item.wifiSsid);
+                const pass = extractTextValue(item && item.wifiPassword);
+                const wifiMerged = extractTextValue(item && item.wifi) || [ssid, pass].filter(Boolean).join(' / ');
+                byAddr[addr.toLowerCase()] = {
+                  address: addr,
+                  description: extractTextValue(item && item.description),
+                  city: extractTextValue(item && item.city),
+                  status: extractTextValue(item && item.status),
+                  siteType: extractTextValue(item && item.siteType),
+                  wifi: wifiMerged,
+                  doorCode: extractTextValue(item && item.doorCode),
+                  router: extractTextValue(item && item.router)
+                };
+              });
+              return Object.values(byAddr);
+            })(),
+            siteQuery: typeof raw.siteQuery === 'string' ? raw.siteQuery : '',
+            quickLookup: Array.isArray(raw.quickLookup) ? raw.quickLookup : def.quickLookup,
             sites,
             checklistItems: Array.isArray(raw.checklistItems) && raw.checklistItems.length > 0 ? raw.checklistItems : def.checklistItems,
             checklistStatus: (raw.checklistStatus && typeof raw.checklistStatus === 'object') ? raw.checklistStatus : {},
@@ -1308,19 +1651,34 @@ function doPost(e) {
         showToast('Sample Demo Site loaded!');
       }
 
+      function applyDirectoryToSite(site, address) {
+        const cleanAddr = String(address || '').trim();
+        const match = state.siteDirectory.find(d => d.address.toLowerCase() === cleanAddr.toLowerCase());
+        if (match) {
+          site.address = match.address;
+          if (match.wifi) site.wifi = match.wifi;
+          if (match.doorCode) site.doorCode = match.doorCode;
+          if (match.router) site.inventory.routerNum = match.router;
+          const noteParts = [match.description, match.status ? `Status: ${match.status}` : ''].filter(Boolean);
+          if (noteParts.length && !site.notes) site.notes = noteParts.join(' • ');
+        }
+        return site;
+      }
+
       function addSiteFromInput(inputId) {
         const input = document.getElementById(inputId);
-        if (!input) return;
-        const val = input.value.trim();
+        const rawVal = input ? input.value : state.siteQuery;
+        const val = String(rawVal || '').trim();
         if (!val) return;
-        const site = createSiteObject(val);
+        const site = applyDirectoryToSite(createSiteObject(val), val);
         state.sites.push(site);
         selectedSiteId = site.id;
+        state.siteQuery = '';
         saveState();
         render();
         const nextInput = document.getElementById(inputId);
         if (nextInput) nextInput.focus();
-        showToast(`Added "${val}"`);
+        showToast(`Added "${site.address}"`);
       }
 
       function purgeSite(siteId) {
@@ -1392,6 +1750,44 @@ function doPost(e) {
               };
             }).filter(r => r.text);
             state.rundown.reminders = [...syncedRems, ...customRems];
+          }
+
+          const rawDir = Array.isArray(data.siteDirectory)
+            ? data.siteDirectory
+            : (Array.isArray(data.sites) ? data.sites : []);
+          if (rawDir.length > 0) {
+            const byAddr = {};
+            state.siteDirectory.forEach(item => { byAddr[item.address.toLowerCase()] = item; });
+            rawDir.forEach(item => {
+              const addr = extractTextValue(item && (item.address || item.location));
+              if (!addr) return;
+              const ssid = extractTextValue(item && (item.wifiSsid || item.wifi_ssid));
+              const pass = extractTextValue(item && (item.wifiPassword || item.wifi_password));
+              const wifiMerged = extractTextValue(item && item.wifi) || [ssid, pass].filter(Boolean).join(' / ');
+              byAddr[addr.toLowerCase()] = {
+                address: addr,
+                description: extractTextValue(item && (item.description || item.siteDescription)),
+                city: extractTextValue(item && item.city),
+                status: extractTextValue(item && item.status),
+                siteType: extractTextValue(item && (item.siteType || item.site_type)),
+                wifi: wifiMerged,
+                doorCode: extractTextValue(item && (item.doorCode || item.door_code)),
+                router: extractTextValue(item && item.router)
+              };
+            });
+            state.siteDirectory = Object.values(byAddr);
+          }
+
+          if (Array.isArray(data.quickLookup) && data.quickLookup.length > 0) {
+            state.quickLookup = data.quickLookup;
+          }
+
+          const rawWorkers = Array.isArray(data.roster)
+            ? data.roster
+            : (Array.isArray(data.workers) ? data.workers : (Array.isArray(data.overnightRoster) ? data.overnightRoster : []));
+          if (rawWorkers.length > 0) {
+            const syncedNames = normalizeTextList(rawWorkers).map(n => n.replace(/^@+/, '').trim()).filter(Boolean);
+            state.roster = Array.from(new Set([...syncedNames, ...state.roster]));
           }
 
           state.syncMeta = {
@@ -1700,7 +2096,29 @@ function doPost(e) {
               </div>
             </div>
             <div class="input-row">
-              <input id="rundown-add-site" type="text" class="input" data-enter="add-site-rundown" placeholder="Enter site address & press Enter..." />
+              <div class="typeahead-wrap">
+                <input id="rundown-add-site" type="text" class="input" autocomplete="off" data-input="site-query" data-enter="add-site-rundown" value="${esc(state.siteQuery)}" placeholder="Type address to search Site Directory or add new..." />
+                ${(() => {
+                  const q = (state.siteQuery || '').trim().toLowerCase();
+                  if (!q) return '';
+                  const matches = state.siteDirectory.filter(d =>
+                    d.address.toLowerCase().includes(q) ||
+                    (d.description && d.description.toLowerCase().includes(q)) ||
+                    (d.city && d.city.toLowerCase().includes(q))
+                  );
+                  if (!matches.length) return '';
+                  return `
+                    <div class="typeahead-menu" role="listbox">
+                      ${matches.map(d => `
+                        <button type="button" class="typeahead-item" data-action="pick-site-dropdown" data-address="${esc(d.address)}">
+                          <span><strong>${esc(d.address)}</strong>${d.city ? ` <span style="color:var(--text-muted); font-size:11px;">(${esc(d.city)})</span>` : ''}</span>
+                          <span class="pill-badge ${String(d.status).toUpperCase() === 'ACTIVE' ? 'ok' : 'sky'}">${esc(d.status || d.siteType || 'Select')}</span>
+                        </button>
+                      `).join('')}
+                    </div>
+                  `;
+                })()}
+              </div>
               <button type="button" class="btn btn-primary" data-action="add-site-rundown">+ Add Site</button>
             </div>
 
@@ -1755,8 +2173,8 @@ function doPost(e) {
                     </label>
 
                     <div>
-                      <label class="field-label">Assign Team Roster (@RDOs) to this Site</label>
-                      ${state.roster.length === 0 ? `<p style="font-size:12px; color:var(--text-dim); margin-bottom:8px;">No RDOs in roster yet. Add your first team member below.</p>` : `
+                      <label class="field-label">Assign Team Roster (@RDOs) to this Site (12/6 – 12/12)</label>
+                      ${state.roster.length === 0 ? `<p style="font-size:12px; color:var(--text-dim); margin-bottom:8px;">No RDOs in roster yet. Type a name below or select from matches to add.</p>` : `
                         <div class="chip-wrap" style="margin-bottom:8px;">
                           ${state.roster.map((name, idx) => {
                             const on = assigned.includes(name);
@@ -1765,7 +2183,28 @@ function doPost(e) {
                         </div>
                       `}
                       <div class="input-row">
-                        <input id="rundown-add-rdo" type="text" class="input" data-enter="add-rdo-rundown" placeholder="Add RDO name (e.g. Alex Rivera)..." />
+                        <div class="typeahead-wrap">
+                          <input id="rundown-add-rdo" type="text" class="input" autocomplete="off" data-input="roster-query" data-enter="add-rdo-rundown" value="${esc(state.rosterQuery)}" placeholder="Type worker name to search roster or add new..." />
+                          ${(() => {
+                            const q = (state.rosterQuery || '').trim().toLowerCase();
+                            const matches = state.roster.filter(n => !q || n.toLowerCase().includes(q));
+                            if (!q && matches.length === 0) return '';
+                            if (!matches.length) return '';
+                            return `
+                              <div class="typeahead-menu" role="listbox">
+                                ${matches.map(n => {
+                                  const alreadyOnSite = assigned.includes(n);
+                                  return `
+                                    <button type="button" class="typeahead-item" data-action="pick-rdo-dropdown" data-name="${esc(n)}">
+                                      <span>@${esc(n)}</span>
+                                      <span class="pill-badge ${alreadyOnSite ? 'ok' : 'sky'}">${alreadyOnSite ? 'Assigned' : 'Assign'}</span>
+                                    </button>
+                                  `;
+                                }).join('')}
+                              </div>
+                            `;
+                          })()}
+                        </div>
                         <button type="button" class="btn btn-secondary" data-action="add-rdo-rundown">+ Add RDO</button>
                       </div>
                     </div>
@@ -2218,6 +2657,19 @@ function doPost(e) {
               render();
               break;
 
+            case 'pick-site-dropdown': {
+              const addr = String(btn.dataset.address || '').trim();
+              if (!addr) return;
+              const site = applyDirectoryToSite(createSiteObject(addr), addr);
+              state.sites.push(site);
+              selectedSiteId = site.id;
+              state.siteQuery = '';
+              saveState();
+              render();
+              showToast(`Loaded "${site.address}" from Site Directory`);
+              break;
+            }
+
             case 'add-site-rundown':
               addSiteFromInput('rundown-add-site');
               break;
@@ -2283,16 +2735,32 @@ function doPost(e) {
               break;
             }
 
-            case 'add-rdo-rundown': {
-              const inp = document.getElementById('rundown-add-rdo');
-              if (!inp) return;
-              const val = inp.value.trim().replace(/^@+/, '');
+            case 'pick-rdo-dropdown': {
+              const val = String(btn.dataset.name || '').trim().replace(/^@+/, '');
               if (!val) return;
               if (!state.roster.includes(val)) state.roster.push(val);
               if (selectedSiteId) {
                 if (!state.rundown.siteTeams[selectedSiteId]) state.rundown.siteTeams[selectedSiteId] = [];
                 if (!state.rundown.siteTeams[selectedSiteId].includes(val)) state.rundown.siteTeams[selectedSiteId].push(val);
               }
+              state.rosterQuery = '';
+              saveState();
+              render();
+              showToast(`Assigned @${val}`);
+              break;
+            }
+
+            case 'add-rdo-rundown': {
+              const inp = document.getElementById('rundown-add-rdo');
+              const rawVal = inp ? inp.value : state.rosterQuery;
+              const val = String(rawVal || '').trim().replace(/^@+/, '');
+              if (!val) return;
+              if (!state.roster.includes(val)) state.roster.push(val);
+              if (selectedSiteId) {
+                if (!state.rundown.siteTeams[selectedSiteId]) state.rundown.siteTeams[selectedSiteId] = [];
+                if (!state.rundown.siteTeams[selectedSiteId].includes(val)) state.rundown.siteTeams[selectedSiteId].push(val);
+              }
+              state.rosterQuery = '';
               saveState();
               render();
               showToast(`Added @${val}`);
@@ -2427,7 +2895,31 @@ function doPost(e) {
           const type = el.dataset.input;
           if (!type) return;
 
-          if (type === 'coord-name') {
+          if (type === 'site-query') {
+            state.siteQuery = el.value;
+            saveState();
+            render();
+            const nextInp = document.getElementById('rundown-add-site');
+            if (nextInp) {
+              nextInp.focus();
+              try {
+                const len = nextInp.value.length;
+                nextInp.setSelectionRange(len, len);
+              } catch (err) {}
+            }
+          } else if (type === 'roster-query') {
+            state.rosterQuery = el.value;
+            saveState();
+            render();
+            const nextInp = document.getElementById('rundown-add-rdo');
+            if (nextInp) {
+              nextInp.focus();
+              try {
+                const len = nextInp.value.length;
+                nextInp.setSelectionRange(len, len);
+              } catch (err) {}
+            }
+          } else if (type === 'coord-name') {
             state.coordinatorName = el.value;
             profileError = '';
             saveState();
