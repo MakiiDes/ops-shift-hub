@@ -1303,6 +1303,97 @@ function doPost(e) {
         return list.map(item => extractTextValue(item)).filter(Boolean);
       }
 
+      function renderPriorityDropdownHtml() {
+        const r = state.rundown;
+        const q = (r.priorityQuery || '').trim().toLowerCase();
+        if (!q && activeDropdown !== 'priority') return '';
+        if (r.priorities.length === 0) {
+          return `<div class="typeahead-menu" role="listbox"><div class="typeahead-item" style="color:var(--text-muted); cursor:default;">No priorities synced yet — click "Sync SOPs" or add one above.</div></div>`;
+        }
+        const matches = r.priorities.filter(p => !q || p.toLowerCase().includes(q));
+        if (!matches.length) {
+          return `<div class="typeahead-menu" role="listbox"><div class="typeahead-item" style="color:var(--text-muted); cursor:default;">No matching priority — press Enter or "+ Add" to create "${esc(r.priorityQuery.trim())}"</div></div>`;
+        }
+        return `
+          <div class="typeahead-menu" role="listbox">
+            ${matches.map(p => {
+              const isActive = r.activePriorities.includes(p);
+              return `
+                <button type="button" class="typeahead-item" data-action="pick-priority-dropdown" data-priority="${esc(p)}">
+                  <span style="font-family:var(--font-mono); font-size:12px;">${esc(p)}</span>
+                  <span class="pill-badge ${isActive ? 'ok' : 'sky'}">${isActive ? 'Active' : 'Select'}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }
+
+      function renderSiteDropdownHtml(queryStr, dropdownKey) {
+        const q = (queryStr || '').trim().toLowerCase();
+        if (!q && activeDropdown !== dropdownKey) return '';
+        if (state.siteDirectory.length === 0) {
+          return `<div class="typeahead-menu" role="listbox"><div class="typeahead-item" style="color:#fcd34d; cursor:default;">0 sites loaded from Google Sheet — redeploy Apps Script Web App (see Setup) and click "Sync SOPs".</div></div>`;
+        }
+        const matches = state.siteDirectory.filter(d =>
+          !q ||
+          d.address.toLowerCase().includes(q) ||
+          (d.description && d.description.toLowerCase().includes(q)) ||
+          (d.city && d.city.toLowerCase().includes(q))
+        );
+        if (!matches.length) {
+          return `<div class="typeahead-menu" role="listbox"><div class="typeahead-item" style="color:var(--text-muted); cursor:default;">No matching address in Site Directory — press Enter or "+ Add Site" to add "${esc(queryStr.trim())}"</div></div>`;
+        }
+        return `
+          <div class="typeahead-menu" role="listbox">
+            ${matches.map(d => `
+              <button type="button" class="typeahead-item" data-action="pick-site-dropdown" data-address="${esc(d.address)}">
+                <span><strong>${esc(d.address)}</strong>${d.city ? ` <span style="color:var(--text-muted); font-size:11px;">(${esc(d.city)})</span>` : ''}</span>
+                <span class="pill-badge ${String(d.status).toUpperCase() === 'ACTIVE' ? 'ok' : 'sky'}">${esc(d.status || d.siteType || 'Select')}</span>
+              </button>
+            `).join('')}
+          </div>
+        `;
+      }
+
+      function renderRdoDropdownHtml() {
+        const q = (state.rosterQuery || '').trim().toLowerCase();
+        if (!q && activeDropdown !== 'rdo') return '';
+        if (state.roster.length === 0) {
+          return `<div class="typeahead-menu" role="listbox"><div class="typeahead-item" style="color:#fcd34d; cursor:default;">0 RDOs loaded from Google Sheet — redeploy Apps Script Web App (see Setup) and click "Sync SOPs".</div></div>`;
+        }
+        const selectedSite = state.sites.find(s => s.id === selectedSiteId) || null;
+        const assigned = (selectedSite && state.rundown.siteTeams && state.rundown.siteTeams[selectedSite.id]) || [];
+        const matches = state.roster.filter(n => !q || n.toLowerCase().includes(q));
+        if (!matches.length) {
+          return `<div class="typeahead-menu" role="listbox"><div class="typeahead-item" style="color:var(--text-muted); cursor:default;">No matching RDO in roster — press Enter or "+ Add RDO" to add "${esc(state.rosterQuery.trim())}"</div></div>`;
+        }
+        return `
+          <div class="typeahead-menu" role="listbox">
+            ${matches.map(n => {
+              const alreadyOnSite = assigned.includes(n);
+              return `
+                <button type="button" class="typeahead-item" data-action="pick-rdo-dropdown" data-name="${esc(n)}">
+                  <span>@${esc(n)}</span>
+                  <span class="pill-badge ${alreadyOnSite ? 'ok' : 'sky'}">${alreadyOnSite ? 'Assigned' : 'Assign'}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }
+
+      function refreshDropdownMenus() {
+        const prioSlot = document.getElementById('priority-menu-slot');
+        if (prioSlot) prioSlot.innerHTML = renderPriorityDropdownHtml();
+        const siteSlot = document.getElementById('site-menu-slot');
+        if (siteSlot) siteSlot.innerHTML = renderSiteDropdownHtml(state.siteQuery, 'site');
+        const rdoSlot = document.getElementById('rdo-menu-slot');
+        if (rdoSlot) rdoSlot.innerHTML = renderRdoDropdownHtml();
+        const pdSiteSlot = document.getElementById('passdown-site-menu-slot');
+        if (pdSiteSlot) pdSiteSlot.innerHTML = renderSiteDropdownHtml(passdownSiteQuery, 'passdown-site');
+      }
+
       // =======================================================================
       // 5. UTILITIES (Escape, Toast, Copy, Two-Tap Confirm)
       // =======================================================================
@@ -1830,25 +1921,7 @@ function doPost(e) {
             <div class="input-row">
               <div class="typeahead-wrap">
                 <input id="new-priority-input" type="text" class="input input-mono" autocomplete="off" data-focus="priority" data-input="priority-query" data-enter="add-priority" value="${esc(r.priorityQuery || '')}" placeholder="Search or select job priority (${r.priorities.length} loaded from Sheet)..." />
-                ${(() => {
-                  const q = (r.priorityQuery || '').trim().toLowerCase();
-                  if (!q && activeDropdown !== 'priority') return '';
-                  const matches = r.priorities.filter(p => !q || p.toLowerCase().includes(q));
-                  if (!matches.length) return '';
-                  return `
-                    <div class="typeahead-menu" role="listbox">
-                      ${matches.map(p => {
-                        const isActive = r.activePriorities.includes(p);
-                        return `
-                          <button type="button" class="typeahead-item" data-action="pick-priority-dropdown" data-priority="${esc(p)}">
-                            <span style="font-family:var(--font-mono); font-size:12px;">${esc(p)}</span>
-                            <span class="pill-badge ${isActive ? 'ok' : 'sky'}">${isActive ? 'Active' : 'Select'}</span>
-                          </button>
-                        `;
-                      }).join('')}
-                    </div>
-                  `;
-                })()}
+                <div id="priority-menu-slot">${renderPriorityDropdownHtml()}</div>
               </div>
               <button type="button" class="btn btn-primary" data-action="add-priority">+ Add</button>
             </div>
@@ -1878,27 +1951,7 @@ function doPost(e) {
             <div class="input-row">
               <div class="typeahead-wrap">
                 <input id="rundown-add-site" type="text" class="input" autocomplete="off" data-focus="site" data-input="site-query" data-enter="add-site-rundown" value="${esc(state.siteQuery)}" placeholder="Search or select site from Site Directory (${state.siteDirectory.length} available)..." />
-                ${(() => {
-                  const q = (state.siteQuery || '').trim().toLowerCase();
-                  if (!q && activeDropdown !== 'site') return '';
-                  const matches = state.siteDirectory.filter(d =>
-                    !q ||
-                    d.address.toLowerCase().includes(q) ||
-                    (d.description && d.description.toLowerCase().includes(q)) ||
-                    (d.city && d.city.toLowerCase().includes(q))
-                  );
-                  if (!matches.length) return '';
-                  return `
-                    <div class="typeahead-menu" role="listbox">
-                      ${matches.map(d => `
-                        <button type="button" class="typeahead-item" data-action="pick-site-dropdown" data-address="${esc(d.address)}">
-                          <span><strong>${esc(d.address)}</strong>${d.city ? ` <span style="color:var(--text-muted); font-size:11px;">(${esc(d.city)})</span>` : ''}</span>
-                          <span class="pill-badge ${String(d.status).toUpperCase() === 'ACTIVE' ? 'ok' : 'sky'}">${esc(d.status || d.siteType || 'Select')}</span>
-                        </button>
-                      `).join('')}
-                    </div>
-                  `;
-                })()}
+                <div id="site-menu-slot">${renderSiteDropdownHtml(state.siteQuery, 'site')}</div>
               </div>
               <button type="button" class="btn btn-primary" data-action="add-site-rundown">+ Add Site</button>
             </div>
@@ -1966,25 +2019,7 @@ function doPost(e) {
                       <div class="input-row">
                         <div class="typeahead-wrap">
                           <input id="rundown-add-rdo" type="text" class="input" autocomplete="off" data-focus="rdo" data-input="roster-query" data-enter="add-rdo-rundown" value="${esc(state.rosterQuery)}" placeholder="Search or select RDO from roster (${state.roster.length} loaded)..." />
-                          ${(() => {
-                            const q = (state.rosterQuery || '').trim().toLowerCase();
-                            if (!q && activeDropdown !== 'rdo') return '';
-                            const matches = state.roster.filter(n => !q || n.toLowerCase().includes(q));
-                            if (!matches.length) return '';
-                            return `
-                              <div class="typeahead-menu" role="listbox">
-                                ${matches.map(n => {
-                                  const alreadyOnSite = assigned.includes(n);
-                                  return `
-                                    <button type="button" class="typeahead-item" data-action="pick-rdo-dropdown" data-name="${esc(n)}">
-                                      <span>@${esc(n)}</span>
-                                      <span class="pill-badge ${alreadyOnSite ? 'ok' : 'sky'}">${alreadyOnSite ? 'Assigned' : 'Assign'}</span>
-                                    </button>
-                                  `;
-                                }).join('')}
-                              </div>
-                            `;
-                          })()}
+                          <div id="rdo-menu-slot">${renderRdoDropdownHtml()}</div>
                         </div>
                         <button type="button" class="btn btn-secondary" data-action="add-rdo-rundown">+ Add RDO</button>
                       </div>
@@ -2122,27 +2157,7 @@ function doPost(e) {
             <div class="input-row">
               <div class="typeahead-wrap">
                 <input id="passdown-add-site" type="text" class="input" autocomplete="off" data-focus="passdown-site" data-input="passdown-site-query" data-enter="add-site-passdown" value="${esc(passdownSiteQuery)}" placeholder="Search or select site from Site Directory (${state.siteDirectory.length} available)..." />
-                ${(() => {
-                  const q = (passdownSiteQuery || '').trim().toLowerCase();
-                  if (!q && activeDropdown !== 'passdown-site') return '';
-                  const matches = state.siteDirectory.filter(d =>
-                    !q ||
-                    d.address.toLowerCase().includes(q) ||
-                    (d.description && d.description.toLowerCase().includes(q)) ||
-                    (d.city && d.city.toLowerCase().includes(q))
-                  );
-                  if (!matches.length) return '';
-                  return `
-                    <div class="typeahead-menu" role="listbox">
-                      ${matches.map(d => `
-                        <button type="button" class="typeahead-item" data-action="pick-site-dropdown" data-address="${esc(d.address)}">
-                          <span><strong>${esc(d.address)}</strong>${d.city ? ` <span style="color:var(--text-muted); font-size:11px;">(${esc(d.city)})</span>` : ''}</span>
-                          <span class="pill-badge ${String(d.status).toUpperCase() === 'ACTIVE' ? 'ok' : 'sky'}">${esc(d.status || d.siteType || 'Select')}</span>
-                        </button>
-                      `).join('')}
-                    </div>
-                  `;
-                })()}
+                <div id="passdown-site-menu-slot">${renderSiteDropdownHtml(passdownSiteQuery, 'passdown-site')}</div>
               </div>
               <button type="button" class="btn btn-primary" data-action="add-site-passdown">+ Add Site</button>
             </div>
@@ -2422,24 +2437,16 @@ function doPost(e) {
 
         root.addEventListener('focusin', (e) => {
           const focusTarget = e.target.dataset && e.target.dataset.focus;
-          if (focusTarget && activeDropdown !== focusTarget) {
+          if (focusTarget) {
             activeDropdown = focusTarget;
-            render();
-            const el = document.getElementById(e.target.id);
-            if (el) {
-              el.focus();
-              try {
-                const len = el.value.length;
-                el.setSelectionRange(len, len);
-              } catch (err) {}
-            }
+            refreshDropdownMenus();
           }
         });
 
         document.addEventListener('click', (e) => {
           if (activeDropdown && !e.target.closest('.typeahead-wrap')) {
             activeDropdown = null;
-            render();
+            refreshDropdownMenus();
           }
         });
 
@@ -2739,52 +2746,23 @@ function doPost(e) {
 
           if (type === 'priority-query') {
             state.rundown.priorityQuery = el.value;
+            activeDropdown = 'priority';
             saveState();
-            render();
-            const nextInp = document.getElementById('new-priority-input');
-            if (nextInp) {
-              nextInp.focus();
-              try {
-                const len = nextInp.value.length;
-                nextInp.setSelectionRange(len, len);
-              } catch (err) {}
-            }
+            refreshDropdownMenus();
           } else if (type === 'passdown-site-query') {
             passdownSiteQuery = el.value;
             activeDropdown = 'passdown-site';
-            render();
-            const nextInp = document.getElementById('passdown-add-site');
-            if (nextInp) {
-              nextInp.focus();
-              try {
-                const len = nextInp.value.length;
-                nextInp.setSelectionRange(len, len);
-              } catch (err) {}
-            }
+            refreshDropdownMenus();
           } else if (type === 'site-query') {
             state.siteQuery = el.value;
+            activeDropdown = 'site';
             saveState();
-            render();
-            const nextInp = document.getElementById('rundown-add-site');
-            if (nextInp) {
-              nextInp.focus();
-              try {
-                const len = nextInp.value.length;
-                nextInp.setSelectionRange(len, len);
-              } catch (err) {}
-            }
+            refreshDropdownMenus();
           } else if (type === 'roster-query') {
             state.rosterQuery = el.value;
+            activeDropdown = 'rdo';
             saveState();
-            render();
-            const nextInp = document.getElementById('rundown-add-rdo');
-            if (nextInp) {
-              nextInp.focus();
-              try {
-                const len = nextInp.value.length;
-                nextInp.setSelectionRange(len, len);
-              } catch (err) {}
-            }
+            refreshDropdownMenus();
           } else if (type === 'coord-name') {
             state.coordinatorName = el.value;
             profileError = '';
